@@ -89,7 +89,7 @@ SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
 
 1. 打开平台的 Signal gate。
 2. 点击 Connect wallet，确认连接的是你自己的钱包，网络切换到 Sepolia。
-3. 在 Set up a gate contract 中点击 Deploy gate with wallet。
+3. 在 Advanced setup 中点击 Deploy gate with wallet。
 4. 网站会说明这是 Sepolia 部署；钱包会展示交易费用和网络。核对后由你本人批准。
 5. 等待链上确认，页面会显示新合约地址及交易链接。打开链接确认交易成功。
 6. 点击 Download deployment details，保存部署记录。
@@ -168,3 +168,7 @@ npm test
 python -m unittest discover -s tests_web -v
 python -m unittest discover -s tests_part2 -v
 ```
+
+## 已部署网站的日常使用
+
+网站操作请参阅[简体中文操作手册](platform-user-guide.zh-CN.md)或[English user guide](platform-user-guide.md)。当前共享 SignalGate 地址为 `0xc800ee983E46421039F2701c9edF0Bb0627F1036`；普通访客无需填写地址，也无需重新部署合约。网页会单独显示地址已提供、链上代码检查通过或检查失败。`Advanced setup` 中的自定义地址只影响当前浏览器；`Use site default` 恢复站点默认，但保留已保存的 ticket。部署记录与本地测试不等于公网双钱包流程已经验收。

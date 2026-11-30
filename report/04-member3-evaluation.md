@@ -1,10 +1,10 @@
-# Member 3 Experiments and Evaluation
+# MA Xujia — Experiments and Evaluation
 
 ## Deliverable
 
 The evaluation compares RS(2,4), RS(3,6) and two full replicas under default and stress conditions. All six configurations use the same frozen BTC/ETH signal bundle and exactly twice its transport-envelope size in storage. The experiment runner performs actual reconstruction and three independent validator checks. It does not replace retrieval with analytical success probabilities.
 
-The formal design is 30 seeds (0 through 29), 100 rounds per seed and six configurations: 18,000 attempts. Member 2's published records are retained unchanged. Member 3 runs the complete matrix independently, audits the result and compares every published field except the new execution's run_id. All non-time fields match exactly. Completion times use an explicit absolute tolerance of 1e-12 ms: Windows/macOS math-library rounding differs in 73 records, by at most 2.842170943040401e-14 ms. Outcomes, votes, hashes and byte counts are identical. The statistical unit is the seed.
+The formal design is 30 seeds (0 through 29), 100 rounds per seed and six configurations: 18,000 attempts. QIAN Zhukang's published records are retained unchanged. MA Xujia runs the complete matrix independently, audits the result and compares every published field except the new execution's run_id. All non-time fields match exactly. Completion times use an explicit absolute tolerance of 1e-12 ms: Windows/macOS math-library rounding differs in 73 records, by at most 2.842170943040401e-14 ms. Outcomes, votes, hashes and byte counts are identical. The statistical unit is the seed.
 
 ## Configuration and fairness
 
@@ -59,11 +59,11 @@ Figure 2 answers RQ2: under default conditions the RS schemes have higher observ
 
 In stress conditions only 40% of nodes are honest before considering late arrivals. Replication needs one of two full objects. RS(2,4) needs two of four distinct valid fragments, and RS(3,6) needs three of six. The higher threshold can outweigh spreading redundancy across more nodes. As a sanity reference without deadlines, independent honest-node probability 0.4 gives availability 0.6400 for replication, 0.5248 for RS(2,4), and 0.45568 for RS(3,6). These are analytical references, not replacements for the measured simulation rounds. Late arrivals reduce effective availability further.
 
-This is the required Member 3 failure case: a lower-than-expected RS recovery rate is explained by the explicitly configured honest probability, threshold and deadline, rather than by removing unfavorable seeds or redefining success.
+This is MA Xujia's failure-case analysis: a lower-than-expected RS recovery rate is explained by the explicitly configured honest probability, threshold and deadline, rather than by removing unfavorable seeds or redefining success.
 
 ## Audit and reproducibility
 
-The audit checks unique round identities; complete seed/round coverage; k/n; exactly 2x storage; fragment counts; payload and manifest hashes; three actual votes; recovery/acceptance implications; deadline rules; communication sums; and zero independent corrupted acceptances. It rejects missing/duplicate records and inconsistent values. Published CSV, seed totals and configuration totals are cross-checked when analyzing the Member 2 evidence directly.
+The audit checks unique round identities; complete seed/round coverage; k/n; exactly 2x storage; fragment counts; payload and manifest hashes; three actual votes; recovery/acceptance implications; deadline rules; communication sums; and zero independent corrupted acceptances. It rejects missing/duplicate records and inconsistent values. Published CSV, seed totals and configuration totals are cross-checked when analyzing the QIAN Zhukang evidence directly.
 
 `evaluation.run` supports smoke (36 attempts), pilot (540 attempts) and formal (18,000 attempts) profiles. Every profile uses the real bundle and the Part 2 API, with network connections blocked. `evaluation.smoke` copies only the necessary source and frozen input files to a new directory, runs execution and analysis twice with no Git, model, wallet or third-party statistical packages, compares deterministic output bytes, and checks the 36 replayed records against the published formal dataset.
 

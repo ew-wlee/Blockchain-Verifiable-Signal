@@ -1,4 +1,4 @@
-"""Compare every published field against an actual Member 3 formal rerun."""
+"""Compare every published field against an actual MA Xujia formal rerun."""
 import argparse
 import csv
 import math

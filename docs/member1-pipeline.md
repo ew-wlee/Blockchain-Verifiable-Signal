@@ -1,6 +1,6 @@
-# Member 1 pipeline reference
+# LI Zeyuan — application pipeline reference
 
-This is the original Member 1 handoff documentation, retained for its frozen identifiers and generation/deployment commands. Its progress statements describe the November 14 snapshot. For the current retrieval implementation and validation status, use the root [README](../README.md) and [Member 2 handoff](../report/02-member2-retrieval.md). Step 1 outputs, raw caches and model weights are not included in a fresh clone. Run the commands below from the repository root.
+This is the original pipeline handoff by LI Zeyuan, retained for its frozen identifiers and generation/deployment commands. Its progress statements describe the November 14 snapshot. For the current retrieval implementation and validation status, use the root [README](../README.md) and [QIAN Zhukang handoff](../report/02-member2-retrieval.md). Step 1 outputs, raw caches and model weights are not included in a fresh clone. Run the commands below from the repository root.
 
 # Blockchain Verifiable Signal
 

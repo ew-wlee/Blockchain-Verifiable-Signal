@@ -5,7 +5,7 @@ const { id, keccak256 } = require('ethers');
 const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'web/dist');
 fs.mkdirSync(out, { recursive: true });
-for (const name of ['index.html', 'styles.css', 'app.js']) {
+for (const name of ['index.html', 'styles.css', 'ui-state.js', 'app.js']) {
   fs.copyFileSync(path.join(root, 'web/src', name), path.join(out, name));
 }
 const ethersRoot = path.resolve(path.dirname(require.resolve('ethers')), '..');

@@ -1,4 +1,4 @@
-"""Deterministic envelope and strict validation against Member 1's frozen anchor."""
+"""Deterministic envelope and strict validation against LI Zeyuan's frozen anchor."""
 import hashlib
 import io
 import json

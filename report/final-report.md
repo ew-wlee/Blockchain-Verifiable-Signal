@@ -81,7 +81,7 @@ RQ3 is supported by the existing public registration and offline demo: the real 
 
 ## 7 Reproducibility and limitations
 
-The independent Member 3 formal run, audit, seed statistics, CSV-derived PNG/SVG figures, complete-record comparison and clean-directory smoke are indexed in `artifacts/part3`. Existing Member 1/2 evidence is retained unchanged. Source/input checksums and Python 3.12.14 accompany the results. The standalone reproduction package contains the necessary source, frozen inputs, tests and English materials, without keys or model caches. See `docs/part3-reproduction.md` for commands.
+MA Xujia's independent formal run, audit, seed statistics, CSV-derived PNG/SVG figures, complete-record comparison and clean-directory smoke are indexed in `artifacts/part3`. Existing LI Zeyuan and QIAN Zhukang evidence is retained unchanged. Source/input checksums and Python 3.12.14 accompany the results. The standalone reproduction package contains the necessary source, frozen inputs, tests and English materials, without keys or model caches. See `docs/part3-reproduction.md` for commands.
 
 The simulation assumes independent node faults and delays, trusted fragment metadata, an authentic offline registration snapshot, and three honest online validators. There is no correlated outage, bandwidth bottleneck, malicious-validator analysis, Sybil resistance, economic incentive system, full BFT or complete Proof of Retrievability. Simulated latency and logical bytes are not real blockchain/network measurements. The fixed signal bundle is an application example, not evidence of predictive skill or trading profit.
 
@@ -90,3 +90,13 @@ We conclude that this prototype makes a real signal version traceable and its re
 ## Repository evidence
 
 Application and registry: `src/signal_pipeline/`, `contracts/SignalRegistry.sol`, `deployments/sepolia.json`. Retrieval: `retrieval/` and `report/02-member2-retrieval.md`. Evaluation methods and exact values: `report/04-member3-evaluation.md`, `configs/evaluation.json`, `artifacts/part3/analysis/summary.csv`. The two figures and their underlying seed/round CSVs are reproducible through the documented CLI commands.
+
+## Public interface and signal enforcement update
+
+The [public workspace](https://blockchain-verifiable-signal.onrender.com/) exposes preset recovery, browser-side manifest hashing and live registry comparison. Storage remains simulated; reconstruction uses the existing recovery implementation. A separate SignalGate at `0xc800ee983E46421039F2701c9edF0Bb0627F1036` is deployed on Sepolia and configured as the shared site default. It enforces advance registration relative to the use window, provider identity, unchanged signal fields and single consumption. This does not prove historical advance publication or correct backtest computation, and simulated uses trade no assets. Local rule tests and public deployment are separate from a full public two-wallet acceptance run, which is not claimed here. See the [English user guide](../docs/platform-user-guide.md) or [简体中文操作手册](../docs/platform-user-guide.zh-CN.md).
+
+## Team contributions
+
+- **LI Zeyuan** — data and signal pipeline, backtesting, bundle packaging and on-chain registration; public web interface implementation and deployment; SignalGate implementation, website integration and Sepolia deployment.
+- **QIAN Zhukang** — erasure-coded recovery, fragment verification, storage-failure simulation, two-replica baseline and recovery demonstration.
+- **MA Xujia** — experiment execution, result auditing, statistical analysis, reproducibility checks and report integration.

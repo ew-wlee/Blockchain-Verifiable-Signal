@@ -2,7 +2,7 @@
 
 找回量化研究资料，核对登记版本，并用链上规则约束信号的使用。
 
-**[English](README.md)** · **[在线体验 Signal Archive](https://blockchain-verifiable-signal.onrender.com/)** · **[网站操作手册（英文）](docs/platform-user-guide.md)**
+**[English](README.md)** · **[在线体验 Signal Archive](https://blockchain-verifiable-signal.onrender.com/)** · **[网站操作手册](docs/platform-user-guide.zh-CN.md)**
 
 [![平台自动检查](https://github.com/ew-wlee/Blockchain-Verifiable-Signal/actions/workflows/platform.yml/badge.svg?branch=main)](https://github.com/ew-wlee/Blockchain-Verifiable-Signal/actions/workflows/platform.yml)
 
@@ -18,11 +18,11 @@
 
 - **恢复资料：** 选择正常、部分故障或碎片不足的场景，运行实际的 Reed–Solomon 解码与文件校验。坏片段会被过滤，碎片不足时明确拒绝；成功后可下载重建出的六个文件。
 - **核对版本：** 在浏览器中计算 manifest（资料包清单）的 SHA-256 指纹，与实时查询的 Sepolia 登记记录比较。完整资料包的检查由恢复流程完成，使用保存的链上登记快照。
-- **按规则使用信号：** `SignalGate` 合约检查信号是否提前登记、提交者是否正确、时间是否有效，以及是否已使用过。这里只记录模拟操作，不买卖真实资产。使用前需要部署并配置门控合约，交易需要钱包和 Sepolia 测试币，具体见[门控设置说明](docs/platform-user-guide.md#one-time-signal-gate-setup)。
+- **按规则使用信号：** `SignalGate` 合约检查信号是否提前登记、提交者是否正确、时间是否有效，以及是否已使用过。这里只记录模拟操作，不买卖真实资产。网站已配置共享门控合约，访客无需自行部署或填写地址；登记和使用需要自己的钱包与 Sepolia 测试币，具体见[中文操作手册](docs/platform-user-guide.zh-CN.md)。
 
 ## 从哪里开始
 
-**直接体验：** 打开[网站](https://blockchain-verifiable-signal.onrender.com/)，选择 **Partial failure**，点击 **Recover research files**，即可看到部分节点失效时的恢复过程。恢复与文件指纹核对都不需要钱包。各按钮的操作顺序、预期结果和下载说明见[英文操作手册](docs/platform-user-guide.md)。免费服务闲置后可能休眠，首次打开需要等待唤醒。
+**直接体验：** 打开[网站](https://blockchain-verifiable-signal.onrender.com/)，选择 **Partial failure**，点击 **Recover research files**，即可看到部分节点失效时的恢复过程。恢复与文件指纹核对都不需要钱包。各按钮的操作顺序、预期结果和下载说明见[中文操作手册](docs/platform-user-guide.zh-CN.md)。免费服务闲置后可能休眠，首次打开需要等待唤醒。
 
 **本地运行：** 安装 Node.js 22、npm 和 Python 3.12，在仓库根目录执行：
 
@@ -40,10 +40,17 @@ python -m web_service.server
 
 正常条件下，两种纠删码方案的恢复率略高；压力条件下，双副本的恢复率更高，通信开销也更低。在这些测试中，没有接受错误对象。因此，本项目展示的是不同方案的取舍，而不是纠删码在所有情况下都更好。具体数值、图表和假设见[实验报告](report/04-member3-evaluation.md)，重复实验的方法见[复现说明](docs/part3-reproduction.md)。
 
-这些结论有明确范围：存储节点与延迟是模拟的；链上指纹证明的是登记版本是否一致，不证明原始数据真实、模型预测准确或策略盈利。浏览器中的 manifest 核对只覆盖清单文件本身。恢复模型依赖可信的链上快照和片段目录，并假设三个验证者诚实在线，尚未覆盖共享基础设施故障或完整拜占庭共识。门控代码和测试已包含在仓库中，但网站上线不等于门控合约已经部署并通过真实钱包验收。
+这些结论有明确范围：存储节点与延迟是模拟的；链上指纹证明的是登记版本是否一致，不证明原始数据真实、模型预测准确或策略盈利。浏览器中的 manifest 核对只覆盖清单文件本身。恢复模型依赖可信的链上快照和片段目录，并假设三个验证者诚实在线，尚未覆盖共享基础设施故障或完整拜占庭共识。共享门控合约已部署到 Sepolia 并配置给网站；本地合约测试已有覆盖，但尚不宣称完成公网双钱包的整套验收。
+
+## 团队贡献
+
+- **LI Zeyuan：** 完成数据与信号流程、回测、资料打包和链上登记；实现并部署公开网页，完成 SignalGate 的实现、网站接入及 Sepolia 部署。
+- **QIAN Zhukang：** 完成纠删码恢复、片段校验、存储故障模拟、双副本基线及恢复演示。
+- **MA Xujia：** 完成实验运行、结果审计、统计分析、复现验证及报告材料整合。
 
 ## 文档与代码
 
+- [网站操作手册（简体中文）](docs/platform-user-guide.zh-CN.md)：按网页按钮逐步说明恢复、核对与信号使用。
 - [网站操作手册（英文）](docs/platform-user-guide.md)：恢复、核对、门控部署及钱包操作。
 - [免费部署教程（中文）](docs/free-platform-deployment.zh-CN.md)：Render 配置与共享门控地址设置。
 - [实验复现说明](docs/part3-reproduction.md)：实验执行、结果审计、统计分析与独立重跑。

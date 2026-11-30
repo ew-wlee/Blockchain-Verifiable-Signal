@@ -1,4 +1,4 @@
-"""Reusable single-round API for Member 3. No network calls or wall-clock sleeps."""
+"""Reusable single-round API for MA Xujia. No network calls or wall-clock sleeps."""
 from dataclasses import dataclass, asdict
 import math
 import random

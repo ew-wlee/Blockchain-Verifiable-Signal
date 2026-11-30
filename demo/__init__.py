@@ -1,1 +1,1 @@
-"""Offline Member 2 demonstration."""
+"""Offline QIAN Zhukang demonstration."""

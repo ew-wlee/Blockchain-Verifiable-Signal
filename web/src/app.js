@@ -3,22 +3,25 @@
 const $ = id => document.getElementById(id);
 const E = window.ethers;
 let config, wallet, signer, account, recoveredResult;
+const UI = window.SignalUI;
+const manifestRevision = UI.revision();
+const recordRevision = UI.revision();
 const explorer = 'https://sepolia.etherscan.io';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const short = value => value ? `${value.slice(0,8)}…${value.slice(-6)}` : 'Not configured';
 const api = path => path;
 function notice(message) { $('global-status').textContent = message; $('global-status').hidden = !message; }
-function signalStatus(message, kind='') { $('signal-output').className = `signal-result ${kind}`; $('signal-output').textContent = message; }
 function errorText(error) {
   const name = error?.revert?.name;
   const messages = {NotRegistered:'Rejected: this signal is not registered for this provider. A field may have changed.',TooEarly:'Rejected: the signal window has not opened yet.',Expired:'Rejected: this signal has expired.',AlreadyUsed:'Rejected: this signal has already been used.',AlreadyRegistered:'Rejected: this signal is already registered.',InvalidWindow:'Rejected: registration must confirm before the use window begins.',InvalidSignal:'Rejected: invalid signal fields.'};
   if (messages[name]) return messages[name];
+  if (error?.code === 'TIMEOUT' || error?.name === 'TimeoutError' || error?.name === 'AbortError') return 'The request timed out. Retry the query. If a transaction was submitted, check its existing hash before sending anything else.';
   if (error?.code === 4001 || error?.code === 'ACTION_REJECTED') return 'The wallet request was cancelled. No success was recorded.';
   return error?.shortMessage || error?.message || 'Request failed. Please retry.';
 }
-async function busy(button, operation) {
-  const label = button.textContent; button.disabled = true; button.textContent = 'Working…';
-  try { await operation(); } catch (error) { notice(errorText(error)); } finally { button.disabled=false; button.textContent=label; }
+async function busy(button, operation, labelText='Loading…') {
+  const label = button.textContent; button.disabled = true; button.textContent = labelText; button.setAttribute('aria-busy','true');
+  try { await operation(); } catch (error) { notice(errorText(error)); } finally { button.disabled=false; button.textContent=label; button.removeAttribute('aria-busy'); }
 }
 async function jsonFetch(path) {
   const response = await fetch(api(path), {signal: AbortSignal.timeout(90000), cache:'no-store'});
@@ -44,10 +47,11 @@ function renderNodes(nodes=[], indices=[], reconstructed=true) {
 async function runRecovery() {
   notice('');const scenario=document.querySelector('[name="scenario"]:checked').value;
   $('node-caption').textContent='Running actual reconstruction and integrity checks…';
-  $('recovery-output').hidden=true;
+  $('recovery-output').hidden=true; $('recovery-feedback').textContent='Reconstructing and checking the supplied bundle…';
   try {
     const result=await jsonFetch(`/api/recover/${scenario}`);recoveredResult=result;
     renderNodes(result.nodes,result.valid_indices,result.accepted);
+    $('recovery-feedback').textContent=result.accepted?'Recovery completed. Snapshot integrity checks passed.':'Expected rejection: only two valid fragments remain; three are required.';
     $('node-caption').textContent=result.accepted?'Highlighted fragments were used to reconstruct the bundle.':'The recovery threshold was not reached. No recovered download is available.';
     const box=$('recovery-output');box.hidden=false;
     box.innerHTML=`<div class="result-head"><h2>${result.accepted?'Research bundle recovered':'Recovery safely rejected'}</h2><span class="status-label ${result.accepted?'':'fail'}">${result.accepted?'Verified against snapshot':'Insufficient valid fragments'}</span></div>
@@ -59,108 +63,320 @@ async function runRecovery() {
       const status=$('live-recovery-status'); status.textContent='Reading Sepolia…';
       try {const live=await jsonFetch('/api/registry');const matches=live.manifest_hash.toLowerCase()===result.reconstructed_manifest_hash.toLowerCase();status.textContent=matches?`Live match at Sepolia block ${live.block_number}.`:'Mismatch: recovered fingerprint differs from the live record.';status.className=`helper ${matches?'success-text':'error-text'}`;}catch(e){status.textContent=errorText(e);status.className='helper error-text';}
     });
-  }catch(e){$('node-caption').textContent='Recovery could not run. No new result was produced.';renderNodes();throw e;}
+  }catch(e){$('node-caption').textContent='Recovery could not run. No new result was produced.';renderNodes();$('recovery-feedback').textContent='Service unavailable: '+errorText(e)+' Use Recover research files to retry.';}
 }
 async function verifyFile() {
+  const revision=manifestRevision.next();
+  const current=()=>manifestRevision.current(revision);
   notice('');const file=$('manifest-file').files[0];if(!file) throw new Error('Choose a manifest.json file first.');
   if(file.size>2*1024*1024) throw new Error('Manifest must be no larger than 2 MB.');
+  $('verify-feedback').textContent='Calculating this file’s fingerprint…';
   const bytes=await file.arrayBuffer();const fingerprint='0x'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  if(!current())return;
+  $('verify-feedback').textContent='Querying the live Sepolia registry…';
   const box=$('verify-output');box.hidden=false;box.innerHTML='<p>File fingerprint calculated. Reading the live Sepolia registry…</p>';
   try {
     const live=await jsonFetch('/api/registry');const matches=fingerprint.toLowerCase()===live.manifest_hash.toLowerCase();
+    if(!current())return;
+    $('verify-feedback').textContent=matches?'Live version check completed: match.':'Live version check completed: mismatch.';
     const report={schema_version:'browser-manifest-check-v1',filename:file.name,bytes:file.size,calculated_sha256:fingerprint,registered_sha256:live.manifest_hash,matches,registry:live,scope:'manifest bytes only; not a full bundle or backtest verification'};
     box.innerHTML=`<div class="result-head"><h2>${matches?'Registered version confirmed':'File does not match'}</h2><span class="status-label ${matches?'':'fail'}">${matches?'Live Sepolia match':'Mismatch'}</span></div><p class="helper">Your file SHA-256</p><div class="hash">${esc(fingerprint)}</div><p class="helper">Live registered SHA-256</p><div class="hash">${esc(live.manifest_hash)}</div><p class="helper">Queried at block ${live.block_number}. This check covers the manifest bytes only.</p><div class="button-row"><button id="download-verification" class="button secondary">Download check report</button><a href="${explorer}/address/${config.registry_address}" target="_blank" rel="noopener" class="text-link">Inspect public registry</a></div>`;
     $('download-verification').onclick=()=>download('manifest-check.json',report);
-  }catch(e){box.innerHTML=`<h2>Live verification unavailable</h2><p>${esc(errorText(e))}</p><p class="helper">Calculated locally; not verified on chain</p><div class="hash">${esc(fingerprint)}</div>`;}
+  }catch(e){if(!current())return;$('verify-feedback').textContent='Live check did not complete. Use Verify against Sepolia to retry.';box.innerHTML=`<h2>Live verification unavailable</h2><p>${esc(errorText(e))}</p><p class="helper">Calculated locally; not verified on chain</p><div class="hash">${esc(fingerprint)}</div>`;}
 }
-function readProvider() {return new E.JsonRpcProvider(config.rpc_url,11155111,{staticNetwork:true,batchMaxCount:1});}
-function gateAddress() {const address=localStorage.getItem('signal-archive-gate')||config.gate_address;if(!address||!E.isAddress(address))throw new Error('The signal gate is not deployed yet. Deploy it or set its verified Sepolia address.');return E.getAddress(address);}
-async function checkedGate(runner) {
-  const address=gateAddress();const provider=runner.provider||runner;
-  const network=await provider.getNetwork();if(network.chainId!==11155111n)throw new Error('Please use Sepolia.');
-  const code=await provider.getCode(address);if(code==='0x')throw new Error('No contract exists at this Sepolia address.');
-  if(E.keccak256(code)!==config.gate_runtime_hash)throw new Error('Contract bytecode does not match this platform’s SignalGate build.');
+
+// Wallet mutations and contract changes share a lock. Read-only recovery stays independent.
+let activeOperation = null, walletEpoch = 0, connecting = false, wrongNetwork = false;
+let checkedAddress = null, gateCheckEpoch = 0, recordView = null, refreshing = false;
+const gateKey = 'signal-archive-gate', pendingKey = 'signal-archive-pending-tx';
+let pendingTx = null;
+try { pendingTx = JSON.parse(localStorage.getItem(pendingKey) || 'null'); } catch (_) { localStorage.removeItem(pendingKey); }
+if (pendingTx && (!E.isHexString(pendingTx.hash,32) || !E.isAddress(pendingTx.gate))) pendingTx=null;
+const rpc = () => readProvider();
+let publicProvider;
+function readProvider() {
+  if(!publicProvider){const request=new E.FetchRequest(config.rpc_url);request.timeout=20000;publicProvider=new E.JsonRpcProvider(request,11155111,{staticNetwork:true,batchMaxCount:1});}
+  return publicProvider;
+}
+function selection() { return UI.gateSelection(config.gate_address,localStorage.getItem(gateKey)); }
+function gateAddress() {
+  const address=selection().address;
+  if(!address || !E.isAddress(address)) throw new Error('No gate address is configured. A maintainer can configure the shared gate in Advanced setup.');
+  return E.getAddress(address);
+}
+function message(id,text,kind='') {
+  const box=$(id);box.textContent=text;box.className=`helper feedback ${kind}`;
+}
+function updateControls() {
+  const locked=Boolean(activeOperation || pendingTx);
+  for(const id of ['register-signal','use-signal','deploy-gate','set-gate','default-gate']) if($(id)) $(id).disabled=locked;
+  $('connect-wallet').disabled=Boolean(activeOperation);
+  $('signal-asset').disabled=locked;$('signal-action').disabled=locked;
+  $('signal-ticket').readOnly=locked;$('import-ticket').disabled=locked;
+  for(const id of ['inspect-signal','tamper-signal','lookup-record']) $(id).disabled=Boolean(activeOperation);
+  if(recordView && recordView.input === $('signal-ticket').value && UI.sameAddress(recordView.gate,selection().address)) {
+    const unavailable=recordView.state!=='ready' || Boolean(recordView.stale);
+    $('use-signal').disabled=locked || unavailable;
+  }
+  $('connect-wallet').textContent=connecting?'Connecting…':wrongNetwork?'Switch to Sepolia':account?short(account):'Connect wallet';
+  $('wallet-status').textContent=wrongNetwork?'Wrong network · Sepolia required':account?`Connected · ${account}`:'Not connected · public checks need no wallet';
+}
+async function operate(id,output,fn) {
+  if(activeOperation) return;
+  if(pendingTx && ['register-signal','use-signal','deploy-gate','set-gate','default-gate'].includes(id)) {
+    message(output,'A submitted transaction is unresolved. Check its receipt below before starting another transaction.','error-text');return;
+  }
+  const button=$(id),label=button.textContent;
+  activeOperation=id;button.setAttribute('aria-busy','true');button.textContent='Checking…';updateControls();
+  try {await fn();}
+  catch(e){message(output,errorText(e),'error-text');$(output).focus({preventScroll:true});}
+  finally {activeOperation=null;button.removeAttribute('aria-busy');button.textContent=label;updateControls();}
+}
+async function checkedGate(runner,address=gateAddress()) {
+  const provider=runner.provider||runner;
+  if((await provider.getNetwork()).chainId!==11155111n)throw new Error('Switch your wallet to Sepolia, then retry.');
+  const code=await provider.getCode(address);
+  if(code==='0x')throw new Error('No contract exists at this Sepolia address. Check the address and retry.');
+  if(E.keccak256(code)!==config.gate_runtime_hash)throw new Error('The contract code does not match this platform’s SignalGate. Check the address; do not use the research registry address.');
   const gate=new E.Contract(address,config.gate_abi,runner);
-  // Probe the expected interface so a random address is not labelled a valid gate.
   await gate.getRecord(E.ZeroAddress,E.ZeroHash);
   return gate;
 }
-async function connect() {
-  if(!window.ethereum)throw new Error('Install an Ethereum browser wallet to register or use signals. Recovery and verification work without one.');
-  wallet=new E.BrowserProvider(window.ethereum);await wallet.send('eth_requestAccounts',[]);
-  try {await wallet.send('wallet_switchEthereumChain',[{chainId:'0xaa36a7'}]);}
-  catch(e){if(e.code===4902)await wallet.send('wallet_addEthereumChain',[{chainId:'0xaa36a7',chainName:'Sepolia',nativeCurrency:{name:'Sepolia ETH',symbol:'ETH',decimals:18},rpcUrls:[config.rpc_url],blockExplorerUrls:[explorer]}]);else throw e;}
-  wallet=new E.BrowserProvider(window.ethereum);signer=await wallet.getSigner();account=await signer.getAddress();
-  if((await wallet.getNetwork()).chainId!==11155111n)throw new Error('Switch the wallet to Sepolia.');
-  $('connect-wallet').textContent=short(account);signalStatus(`Connected ${account}. Transactions use Sepolia test ETH only.`);
+async function verifyGate() {
+  const epoch=++gateCheckEpoch,address=selection().address;checkedAddress=null;
+  message('gate-check','Address provided · checking contract code on Sepolia…');
+  try {
+    await checkedGate(rpc(),address);
+    if(epoch!==gateCheckEpoch)return;
+    checkedAddress=address;message('gate-check','Contract code and record interface verified on Sepolia.','success-text');
+  } catch(e) {
+    if(epoch!==gateCheckEpoch)return;
+    message('gate-check','Contract check incomplete: '+errorText(e)+' Use Retry contract check.','error-text');
+  }
 }
-async function signingGate(){if(!signer)await connect();return checkedGate(signer);}
-function ticket(){
-  const value=JSON.parse($('signal-ticket').value);
-  if(value.schema_version!=='signal-gate-ticket-v1'||value.chain_id!==11155111||!E.isAddress(value.provider)||!E.isAddress(value.gate_address)||!E.isHexString(value.nonce,32)||!E.isHexString(value.asset,32)||!Number.isInteger(value.action)||value.action<0||value.action>2||!Number.isSafeInteger(value.valid_from)||!Number.isSafeInteger(value.valid_until)||value.valid_from<0||value.valid_until<=value.valid_from)throw new Error('Invalid signal ticket.');
-  if(E.getAddress(value.gate_address)!==gateAddress())throw new Error('This ticket belongs to another gate contract. Set the matching gate address first.');
+async function refreshWallet() {
+  const epoch=++walletEpoch;signer=null;account=null;wallet=null;wrongNetwork=false;updateControls();
+  if(!window.ethereum){updateControls();return;}
+  try {
+    const [accounts,chain]=await Promise.all([window.ethereum.request({method:'eth_accounts'}),window.ethereum.request({method:'eth_chainId'})]);
+    if(epoch!==walletEpoch)return;
+    wrongNetwork=accounts.length>0 && Number(chain)!==11155111;
+    if(accounts.length)account=E.getAddress(accounts[0]);
+    if(account && !wrongNetwork) {
+      const provider=new E.BrowserProvider(window.ethereum);
+      const nextSigner=await provider.getSigner(account);
+      if(epoch!==walletEpoch)return;
+      wallet=provider;signer=nextSigner;
+    }
+  } catch(e) {if(epoch===walletEpoch)message('wallet-feedback','Wallet status unavailable. Reconnect to retry.');}
+  finally {if(epoch===walletEpoch)updateControls();}
+}
+async function connect() {
+  if(!window.ethereum)throw new Error('Open this website in a browser with an Ethereum wallet extension. Recovery and version checks need no wallet.');
+  connecting=true;updateControls();message('wallet-feedback','Waiting for wallet connection and Sepolia approval…');
+  try {
+    await window.ethereum.request({method:'eth_requestAccounts'});
+    if(Number(await window.ethereum.request({method:'eth_chainId'}))!==11155111){
+      try {await window.ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:'0xaa36a7'}]});}
+      catch(e){if(e.code===4902)await window.ethereum.request({method:'wallet_addEthereumChain',params:[{chainId:'0xaa36a7',chainName:'Sepolia',nativeCurrency:{name:'Sepolia ETH',symbol:'ETH',decimals:18},rpcUrls:[config.rpc_url],blockExplorerUrls:[explorer]}]});else throw e;}
+    }
+    await refreshWallet();
+    if(!signer || wrongNetwork)throw new Error('Wallet is not ready on Sepolia. Connect the intended account and retry.');
+    message('wallet-feedback',`Connected on Sepolia: ${account}`,'success-text');
+  } finally {connecting=false;updateControls();}
+}
+async function signingGate() {
+  if(!signer || wrongNetwork)await connect();
+  await refreshWallet();
+  if(!signer || wrongNetwork)throw new Error('Wallet changed. Connect the intended account on Sepolia, then retry.');
+  const epoch=walletEpoch,gate=await checkedGate(signer);
+  if(epoch!==walletEpoch)throw new Error('Wallet changed during the check. Please retry with the current account.');
+  return gate;
+}
+function parsedTicket() {
+  let value;
+  try {value=JSON.parse($('signal-ticket').value);}catch(_){throw new Error('Ticket is not valid JSON. Import the original ticket or fix the text. Your input has been kept.');}
+  return UI.validateTicket(value,E);
+}
+function ticket() {
+  const value=parsedTicket();
+  if(!UI.sameAddress(value.gate_address,gateAddress()))throw new Error('This ticket belongs to another contract. Your ticket has been kept. Use its original contract in Advanced setup, or register a new signal on the site default.');
   return value;
 }
 const argsOf=t=>[t.nonce,t.asset,t.action,t.valid_from,t.valid_until];
-function saveTicket(t){$('signal-ticket').value=JSON.stringify(t,null,2);localStorage.setItem('signal-archive-ticket',$('signal-ticket').value);}
-async function registerSignal(){
-  const gate=await signingGate();const block=await wallet.getBlock('latest');
-  const t={schema_version:'signal-gate-ticket-v1',chain_id:11155111,gate_address:await gate.getAddress(),provider:account,nonce:E.hexlify(E.randomBytes(32)),asset:E.encodeBytes32String($('signal-asset').value),action:Number($('signal-action').value),valid_from:block.timestamp+120,valid_until:block.timestamp+1920};
-  t.commitment=await gate.hashSignal(t.provider,...argsOf(t));saveTicket(t);
-  signalStatus('Approve registration in your wallet. The ticket is saved in this browser; download a copy.');
-  const tx=await gate.register(t.commitment,t.valid_from,t.valid_until);t.registration_tx=tx.hash;saveTicket(t);signalStatus(`Registration submitted: ${explorer}/tx/${tx.hash}\nWaiting for confirmation…`);
-  const receipt=await tx.wait();if(receipt.status!==1)throw new Error('Registration failed.');
-  signalStatus(`Registered on Sepolia.\nProvider: ${t.provider}\nUse after: ${new Date(t.valid_from*1000).toLocaleString()}\nExpires: ${new Date(t.valid_until*1000).toLocaleString()}\n${explorer}/tx/${tx.hash}`,'success');
+function invalidateRecord() {recordRevision.next();recordView=null;message('signal-state','Check the public record to read this ticket’s current chain status.');message('signal-countdown','');updateControls();}
+function ticketFeedback() {
+  invalidateRecord();
+  if(!$('signal-ticket').value.trim()){message('ticket-feedback','Register a signal or import its saved ticket.');return;}
+  try {ticket();message('ticket-feedback','Ticket fields are valid. Check its public record before use.');}
+  catch(e){message('ticket-feedback',errorText(e),'error-text');}
 }
-async function inspectSignal(){const t=ticket();const gate=await checkedGate(readProvider());const hash=await gate.hashSignal(t.provider,...argsOf(t));await showRecord(gate,t.provider,hash);}
-async function showRecord(gate,provider,hash){
-  const record=await gate.getRecord(provider,hash);const block=await gate.runner.getBlock('latest');
-  const status=record.registeredAt===0n?'Not registered':record.used?'Already used':block.timestamp<Number(record.validFrom)?'Registered · waiting for window':block.timestamp>Number(record.validUntil)?'Expired':'Ready to use';
-  signalStatus(`${status}\nProvider: ${provider}\nCommitment: ${hash}\nRegistered: ${record.registeredAt===0n?'—':new Date(Number(record.registeredAt)*1000).toLocaleString()}\nUse window: ${record.validFrom===0n?'—':new Date(Number(record.validFrom)*1000).toLocaleString()+' to '+new Date(Number(record.validUntil)*1000).toLocaleString()}\nRead from Sepolia block ${block.number}`);
-  $('lookup-provider').value=provider;$('lookup-commitment').value=hash;
+function saveTicket(t) {
+  $('signal-ticket').value=JSON.stringify(t,null,2);localStorage.setItem('signal-archive-ticket',$('signal-ticket').value);ticketFeedback();
 }
-async function useSignal(tamper=false){
-  const t=ticket();
-  if(tamper){const provider=readProvider();const gate=await checkedGate(provider);const args=argsOf(t);args[2]=(args[2]+1)%3;
-    try{await gate.consume.staticCall(...args,{from:t.provider});signalStatus('The changed action would be accepted. It may have been independently registered. No transaction was sent.');}
-    catch(e){if(e.code==='CALL_EXCEPTION'&&e.revert?.name){signalStatus(errorText(e)+'\nRead-only contract simulation; no transaction or test ETH spent.','success');}else throw e;}return;
+function txOutput() {
+  const box=$('transaction-status');
+  if(!pendingTx){box.hidden=true;return;}
+  box.hidden=false;
+  box.innerHTML=`<strong>${esc(pendingTx.kind)} transaction submitted</strong><p><a href="${explorer}/tx/${esc(pendingTx.hash)}" target="_blank" rel="noopener">${esc(pendingTx.hash)}</a></p><p id="tx-stage">Waiting for chain confirmation. Do not send again.</p><button id="check-pending" class="button secondary">Check transaction receipt</button>`;
+  $('check-pending').onclick=()=>operate('check-pending','signal-output',async()=>{
+    const receipt=await rpc().getTransactionReceipt(pendingTx.hash);
+    if(!receipt){message('tx-stage','Still pending or not yet found by this RPC. Check Etherscan or retry this query; no new transaction has been sent.');return;}
+    await finishTransaction(receipt);
+  });
+}
+async function finishTransaction(receipt) {
+  const tx=pendingTx;if(!tx)return;
+  if(receipt.status===1 && tx.kind==='Deployment' && receipt.contractAddress) {
+    localStorage.setItem(gateKey,receipt.contractAddress);localStorage.setItem('signal-archive-deployment-tx',tx.hash);renderDeployment();ticketFeedback();
   }
-  const gate=await signingGate();if(E.getAddress(t.provider)!==account)throw new Error('This ticket belongs to a different wallet. Switch to its provider account.');
-  await gate.consume.staticCall(...argsOf(t));signalStatus('Signal accepted by preflight. Approve the simulated-use transaction in your wallet.');
-  const tx=await gate.consume(...argsOf(t));signalStatus(`Submitted: ${explorer}/tx/${tx.hash}\nWaiting for confirmation…`);const receipt=await tx.wait();if(receipt.status!==1)throw new Error('Signal use failed.');
-  signalStatus(`Signal used once. No assets were traded.\n${explorer}/tx/${tx.hash}`,'success');
+  pendingTx=null;localStorage.removeItem(pendingKey);
+  if(tx.kind==='Registration')message('register-feedback',receipt.status===1?'Registration confirmed. Download the ticket and check its use window.':'Registration failed. Inspect the receipt, then register a new signal.',receipt.status===1?'success-text':'error-text');
+  message('tx-stage',receipt.status===1?`Confirmed successfully in block ${receipt.blockNumber}.`:`Transaction failed in block ${receipt.blockNumber}. Inspect the existing receipt before retrying.`,receipt.status===1?'success-text':'error-text');
+  $('check-pending').hidden=true;updateControls();
+  if(receipt.status===1 && tx.kind!=='Deployment') {
+    // A changed account/ticket must never receive the previous ticket's state.
+    try {await inspectSignal();}catch(e){message('signal-output','Transaction confirmed. Record refresh unavailable: '+errorText(e));}
+  }
 }
-function renderDeployment(){
-  const address=localStorage.getItem('signal-archive-gate')||config.gate_address;
-  $('gate-deployment').innerHTML=`<div class="card-heading"><div><div class="eyebrow">SIGNAL GATE · SEPOLIA</div><h2>${address?'Gate address configured':'Gate deployment required'}</h2></div><span class="small-tag">No funds held</span></div>${address?`<a class="hash" href="${explorer}/address/${esc(address)}" target="_blank" rel="noopener">${esc(address)}</a>`:'<p class="helper">Recovery and file verification are ready independently. The gate needs one Sepolia deployment before signal transactions can be used.</p>'}<details ${address?'':'open'}><summary>Set up a gate contract</summary><p class="helper">Deploy the compiled SignalGate through your wallet using test ETH, or enter an existing deployment address. A custom address is saved only in this browser. To share it with all visitors, set SIGNAL_GATE_ADDRESS on the hosting service.</p><div class="deploy-input"><label class="field">Sepolia gate address<input id="gate-address" placeholder="0x…" value="${esc(address||'')}"></label><button id="set-gate" class="button secondary">Check and save</button></div><div class="deployment-actions"><button id="deploy-gate" class="button secondary">Deploy gate with wallet</button><button id="export-deployment" class="button secondary">Download deployment details</button></div></details>`;
-  $('set-gate').onclick=()=>busy($('set-gate'),async()=>{
-    const next=$('gate-address').value.trim();if(!E.isAddress(next))throw new Error('Enter a valid contract address.');
-    const previous=localStorage.getItem('signal-archive-gate');localStorage.setItem('signal-archive-gate',E.getAddress(next));
-    try{await checkedGate(readProvider());renderDeployment();notice('Gate interface and runtime bytecode checked. The custom address is saved in this browser.');}catch(e){if(previous)localStorage.setItem('signal-archive-gate',previous);else localStorage.removeItem('signal-archive-gate');throw e;}
-  });
-  $('deploy-gate').onclick=()=>busy($('deploy-gate'),async()=>{
-    if(!signer)await connect();if(!confirm('Deploy SignalGate on Sepolia? This spends test ETH only. Your wallet will show the transaction for approval.'))return;
-    const factory=new E.ContractFactory(config.gate_abi,config.gate_bytecode,signer);const gate=await factory.deploy();
-    const tx=gate.deploymentTransaction();signalStatus(`Deployment submitted: ${explorer}/tx/${tx.hash}\nWaiting for confirmation…`);await gate.waitForDeployment();
-    const address=await gate.getAddress();localStorage.setItem('signal-archive-gate',address);localStorage.setItem('signal-archive-deployment-tx',tx.hash);renderDeployment();signalStatus(`SignalGate deployed: ${address}\n${explorer}/tx/${tx.hash}\nSet SIGNAL_GATE_ADDRESS=${address} on your service to share it with all visitors.`,'success');
-  });
-  $('export-deployment').onclick=()=>{try{download('signal-gate.sepolia.json',{chain_id:11155111,contract_address:gateAddress(),deployment_tx:localStorage.getItem('signal-archive-deployment-tx')||null});}catch(e){notice(errorText(e));}};
+async function trackTransaction(tx,kind,gate) {
+  pendingTx={hash:tx.hash,kind,gate};localStorage.setItem(pendingKey,JSON.stringify(pendingTx));txOutput();updateControls();
+  try {
+    const receipt=await tx.wait(1,90000);
+    if(receipt)await finishTransaction(receipt);
+  } catch(e) {
+    // Hash remains visible and survives reload. Never automatically resend a timed-out transaction.
+    if(e.receipt && e.receipt.hash===tx.hash){await finishTransaction(e.receipt);return;}
+    message('tx-stage','Confirmation was not established. '+errorText(e)+' Check transaction receipt or Etherscan.','error-text');
+  }
 }
-async function init(){
+async function registerSignal() {
+  const gate=await signingGate(),provider=await gate.runner.getAddress();
+  const block=await gate.runner.provider.getBlock('latest');
+  const t={schema_version:'signal-gate-ticket-v1',chain_id:11155111,gate_address:await gate.getAddress(),provider,nonce:E.hexlify(E.randomBytes(32)),asset:E.encodeBytes32String($('signal-asset').value),action:Number($('signal-action').value),valid_from:block.timestamp+120,valid_until:block.timestamp+1920};
+  t.commitment=await gate.hashSignal(t.provider,...argsOf(t));saveTicket(t);
+  message('register-feedback','Waiting for wallet confirmation. The ticket is saved in this browser; download a copy.');
+  const tx=await gate.register(t.commitment,t.valid_from,t.valid_until);
+  t.registration_tx=tx.hash;saveTicket(t);message('register-feedback','Registration submitted. Follow its confirmation below.');
+  await trackTransaction(tx,'Registration',t.gate_address);
+}
+const stateLabels={unregistered:'Not registered · confirm registration or check the original ticket.',waiting:'Waiting · the use window has not opened.',ready:'Ready · chain time is inside the use window.',expired:'Expired · register a new signal; editing the ticket cannot extend its window.',used:'Already used · this signal can be consumed only once.'};
+async function inspectSignal() {
+  const revision=recordRevision.next(),input=$('signal-ticket').value,t=ticket(),address=gateAddress();
+  message('signal-output','Reading the ticket’s public record from Sepolia…');
+  const gate=await checkedGate(rpc(),address),hash=await gate.hashSignal(t.provider,...argsOf(t));
+  const [record,block]=await Promise.all([gate.getRecord(t.provider,hash),rpc().getBlock('latest')]);
+  if(!recordRevision.current(revision) || input!==$('signal-ticket').value || !UI.sameAddress(address,selection().address))return;
+  recordView={input,gate:address,state:UI.recordState(record,block.timestamp),record,chainTime:block.timestamp,readAt:performance.now(),recheckAt:0};
+  message('signal-state',stateLabels[recordView.state],recordView.state==='ready'?'success-text':'');
+  message('signal-output',`Provider: ${t.provider}\nCommitment: ${hash}\nRead from Sepolia block ${block.number}. Use window: ${new Date(t.valid_from*1000).toLocaleString()} – ${new Date(t.valid_until*1000).toLocaleString()}.`);
+  $('lookup-provider').value=t.provider;$('lookup-commitment').value=hash;updateControls();countdown();
+}
+function countdown() {
+  if(!recordView)return;
+  const view=recordView;if(!['waiting','ready'].includes(view.state))return;
+  const now=performance.now(),estimate=view.chainTime+(now-view.readAt)/1000;
+  const boundary=view.state==='waiting'?Number(view.record.validFrom):Number(view.record.validUntil)+1;
+  const seconds=Math.max(0,Math.ceil(boundary-estimate));
+  $('signal-countdown').textContent=seconds?`Approximately ${Math.floor(seconds/60)}m ${seconds%60}s until ${view.state==='waiting'?'the window opens':'expiry'}. Estimate only; Sepolia decides.`:'Time boundary reached; checking Sepolia. This estimate does not authorize use.';
+  if(seconds===0){
+    // Disable use until a fresh block confirms readiness; failed reads remain retryable.
+    view.stale=true;updateControls();
+    if(!activeOperation && !refreshing && now>=view.recheckAt){
+      refreshing=true;view.recheckAt=now+15000;
+      inspectSignal().catch(e=>{message('signal-state','Chain refresh unavailable. Click Check public record to retry. '+errorText(e),'error-text');}).finally(()=>{refreshing=false;});
+    }
+  }
+}
+async function useSignal(tamper=false) {
+  const t=ticket();
+  if(tamper){
+    const gate=await checkedGate(rpc()),args=argsOf(t);args[2]=(args[2]+1)%3;
+    try {await gate.consume.staticCall(...args,{from:t.provider});message('signal-output','The changed action would be accepted; it may have been independently registered. Read-only simulation; no transaction sent.');}
+    catch(e){if(e.code==='CALL_EXCEPTION' && e.revert?.name)message('signal-output','Expected contract rejection. '+errorText(e)+' Read-only simulation; no test ETH spent.','success-text');else throw e;}
+    return;
+  }
+  // Always query the chain again. Browser countdowns never grant permission.
+  await inspectSignal();if(!recordView || recordView.stale || recordView.state!=='ready')throw new Error(stateLabels[recordView?.state]||'Read the current public record before using this ticket.');
+  const gate=await signingGate();
+  if(!UI.sameAddress(t.provider,await gate.runner.getAddress()))throw new Error('This ticket belongs to another wallet. Switch to its provider account, then retry.');
+  await gate.consume.staticCall(...argsOf(t));
+  message('signal-output','Preflight passed. Waiting for wallet confirmation of simulated use; no assets are traded.');
+  const tx=await gate.consume(...argsOf(t));await trackTransaction(tx,'Signal use',t.gate_address);
+}
+async function lookupRecord() {
+  const provider=$('lookup-provider').value.trim(),hash=$('lookup-commitment').value.trim();
+  if(!E.isAddress(provider)||!E.isHexString(hash,32))throw new Error('Enter a valid provider address and a 32-byte commitment.');
+  const gate=await checkedGate(rpc());
+  const [record,block]=await Promise.all([gate.getRecord(provider,hash),rpc().getBlock('latest')]);
+  message('lookup-feedback',`${stateLabels[UI.recordState(record,block.timestamp)]}\nProvider: ${provider}\nRead at Sepolia block ${block.number}. This lookup does not replace your saved ticket.`);
+}
+function renderDeployment() {
+  const {address,custom}=selection();++gateCheckEpoch;checkedAddress=null;
+  $('gate-deployment').innerHTML=`<div class="card-heading"><div><div class="eyebrow">SIGNAL GATE · SEPOLIA</div><h2>${custom?'Custom contract in this browser':'Site-shared Sepolia gate contract'}</h2></div><span class="small-tag">No funds held</span></div>
+    <p class="helper">${custom?'This browser is using a custom contract. Other visitors still use the site default.':'All visitors can use this shared contract with their own wallets. You do not need to enter an address or deploy a contract.'}</p>
+    ${address?`<div class="hash">${esc(address)}</div><div class="button-row"><button id="copy-gate" class="button secondary">Copy address</button><a class="text-link" href="${explorer}/address/${esc(address)}" target="_blank" rel="noopener">View on Etherscan</a>${custom?'<button id="default-gate" class="button secondary">Use site default</button>':''}</div>`:'<p>No shared address is configured. A maintainer must complete setup.</p>'}
+    <p id="gate-feedback" class="helper feedback" role="status" tabindex="-1"></p><p id="gate-check" class="helper feedback" role="status">${address?'Address provided · not yet checked':'No contract address provided'}</p>${address?'<button id="retry-gate" class="button secondary">Retry contract check</button>':''}
+    <details><summary>Advanced setup</summary><p class="helper">For developers and other deployments only. Custom addresses affect this browser. To change the shared default, a maintainer sets SIGNAL_GATE_ADDRESS in Render and deploys the service.</p>
+    <div class="deploy-input"><label class="field">Custom Sepolia gate address<input id="gate-address" placeholder="0x…" value="${esc(address||'')}" spellcheck="false" autocomplete="off"></label><button id="set-gate" class="button secondary">Check and save</button></div>
+    <div class="deployment-actions"><button id="deploy-gate" class="button secondary">Deploy gate with wallet</button><button id="export-deployment" class="button secondary">Download deployment details</button></div></details>`;
+  if(address){
+    $('copy-gate').onclick=async()=>{try{await navigator.clipboard.writeText(address);message('gate-feedback','Address copied.','success-text');}catch(_){message('gate-feedback','Copy unavailable. Select and copy the full address shown above.','error-text');}};
+    $('retry-gate').onclick=()=>busy($('retry-gate'),verifyGate,'Checking contract…');
+    verifyGate();
+  }
+  if(custom)$('default-gate').onclick=()=>operate('default-gate','gate-feedback',async()=>{
+    localStorage.removeItem(gateKey);renderDeployment();ticketFeedback();message('gate-feedback','Site default restored. Your saved ticket has been kept.','success-text');
+  });
+  $('set-gate').onclick=()=>operate('set-gate','gate-feedback',async()=>{
+    const next=$('gate-address').value.trim();if(!E.isAddress(next))throw new Error('Enter a valid Sepolia contract address. Your input has been kept.');
+    message('gate-feedback','Checking the contract before saving…');
+    await checkedGate(rpc(),E.getAddress(next));
+    if(UI.sameAddress(next,config.gate_address))localStorage.removeItem(gateKey);else localStorage.setItem(gateKey,E.getAddress(next));
+    renderDeployment();ticketFeedback();message('gate-feedback','Contract checked and address selection saved for this browser.','success-text');
+  });
+  $('deploy-gate').onclick=()=>operate('deploy-gate','gate-feedback',async()=>{
+    if(!confirm('Deploy another SignalGate on Sepolia using test ETH? Visitors normally use the existing site-shared contract.'))return;
+    await signingGateForDeployment();
+    message('gate-feedback','Waiting for wallet confirmation of deployment…');
+    const factory=new E.ContractFactory(config.gate_abi,config.gate_bytecode,signer),gate=await factory.deploy();
+    await trackTransaction(gate.deploymentTransaction(),'Deployment',await gate.getAddress());
+  });
+  $('export-deployment').onclick=()=>{try{download('signal-gate.sepolia.json',{chain_id:11155111,contract_address:gateAddress(),deployment_tx:localStorage.getItem('signal-archive-deployment-tx')||null});message('gate-feedback','Deployment details download started.','success-text');}catch(e){message('gate-feedback',errorText(e),'error-text');}};
+  updateControls();
+}
+async function signingGateForDeployment(){if(!signer || wrongNetwork)await connect();await refreshWallet();if(!signer)throw new Error('Connect the intended wallet on Sepolia.');}
+async function init() {
   route();renderNodes();window.addEventListener('hashchange',route);
-  try{config=await jsonFetch('/api/config');if(!E)throw new Error('Local wallet library did not load. Refresh the page.');
-    $('registry-link').href=`${explorer}/address/${config.registry_address}`;renderDeployment();
+  try {
+    config=await jsonFetch('/api/config');if(!E || !UI)throw new Error('The local browser libraries did not load. Refresh this page.');
+    $('registry-link').href=`${explorer}/address/${config.registry_address}`;
     $('signal-ticket').value=localStorage.getItem('signal-archive-ticket')||'';
-    $('connect-wallet').onclick=()=>busy($('connect-wallet'),connect);
-    $('run-recovery').onclick=()=>busy($('run-recovery'),runRecovery);
-    $('verify-file').onclick=()=>busy($('verify-file'),verifyFile);
-    const operations={'register-signal':registerSignal,'inspect-signal':inspectSignal,'use-signal':()=>useSignal(false),'tamper-signal':()=>useSignal(true),'lookup-record':async()=>{
-      const provider=$('lookup-provider').value.trim(),hash=$('lookup-commitment').value.trim();if(!E.isAddress(provider)||!E.isHexString(hash,32))throw new Error('Enter a valid provider address and 32-byte commitment.');await showRecord(await checkedGate(readProvider()),provider,hash);
-    }};
-    for(const [id,op]of Object.entries(operations))$(id).onclick=()=>busy($(id),async()=>{notice('');try{await op();}catch(e){signalStatus(errorText(e),'error');throw e;}});
-    $('save-ticket').onclick=()=>{try{download('signal-ticket.json',ticket());}catch(e){notice(errorText(e));}};
-    $('import-ticket').onchange=async()=>{try{const file=$('import-ticket').files[0];if(!file)return;if(file.size>16384)throw new Error('Ticket is too large.');$('signal-ticket').value=await file.text();const t=ticket();saveTicket(t);signalStatus('Ticket imported. Check its public record before use.');}catch(e){notice(errorText(e));}};
-    if(window.ethereum){window.ethereum.on('accountsChanged',()=>{signer=null;account=null;$('connect-wallet').textContent='Connect wallet';signalStatus('Wallet account changed. Reconnect before signing.');});window.ethereum.on('chainChanged',()=>{signer=null;wallet=null;account=null;$('connect-wallet').textContent='Connect wallet';});}
+    renderDeployment();ticketFeedback();txOutput();updateControls();
+    $('connect-wallet').onclick=()=>operate('connect-wallet','wallet-feedback',connect);
+    $('run-recovery').onclick=()=>busy($('run-recovery'),runRecovery,'Recovering files…');
+    $('manifest-file').onchange=()=>{
+      manifestRevision.next();$('verify-output').hidden=true;$('verify-output').innerHTML='';
+      message('verify-feedback',$('manifest-file').files[0]?'File changed. Verify this file to obtain a new result.':'Choose a manifest to begin.');
+    };
+    $('verify-file').onclick=()=>busy($('verify-file'),async()=>{try{await verifyFile();}catch(e){message('verify-feedback',errorText(e),'error-text');}},'Verifying file…');
+    for(const [id,output,fn] of [['register-signal','register-feedback',registerSignal],['inspect-signal','signal-output',inspectSignal],['use-signal','signal-output',()=>useSignal(false)],['tamper-signal','signal-output',()=>useSignal(true)],['lookup-record','lookup-feedback',lookupRecord]])$(id).onclick=()=>operate(id,output,fn);
+    $('signal-ticket').oninput=()=>{localStorage.setItem('signal-archive-ticket',$('signal-ticket').value);ticketFeedback();};
+    $('save-ticket').onclick=()=>{try{const t=parsedTicket();download('signal-ticket.json',t);message('ticket-feedback','Ticket download started. Keep this file to check or use the same signal.','success-text');}catch(e){message('ticket-feedback',errorText(e),'error-text');}};
+    $('import-ticket').onchange=async()=>{
+      const file=$('import-ticket').files[0];if(!file)return;
+      try{if(file.size>16384)throw new Error('Ticket exceeds 16 KB. Choose the original signal ticket.');
+        const text=await file.text();if(activeOperation || pendingTx)throw new Error('Finish checking the pending operation before importing a different ticket.');
+        $('signal-ticket').value=text;localStorage.setItem('signal-archive-ticket',text);ticketFeedback();ticket();message('ticket-feedback','Ticket imported. Check its public record before use.','success-text');
+      }catch(e){message('ticket-feedback',errorText(e),'error-text');}
+      finally{$('import-ticket').value='';}
+    };
+    if(window.ethereum){
+      const changed=()=>{refreshWallet();message('wallet-feedback','Wallet account or network changed. Current identity is being checked.');};
+      window.ethereum.on('accountsChanged',changed);window.ethereum.on('chainChanged',changed);window.ethereum.on('disconnect',changed);
+      await refreshWallet();
+    }
+    setInterval(countdown,1000);
   }catch(e){notice('Platform initialization failed: '+errorText(e));}
 }
 init();

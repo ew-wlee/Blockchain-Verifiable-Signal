@@ -2,7 +2,7 @@
 
 Recover quantitative research files, verify their registered version, and use signals under on-chain rules.
 
-**[【简体中文】](README.zh-CN.md)** · **[Try Signal Archive](https://blockchain-verifiable-signal.onrender.com/)** · **[User guide](docs/platform-user-guide.md)**
+**[【简体中文】](README.zh-CN.md)** · **[Try Signal Archive](https://blockchain-verifiable-signal.onrender.com/)** · **[User guide](docs/platform-user-guide.md)** · **[中文操作手册](docs/platform-user-guide.zh-CN.md)**
 
 [![Platform checks](https://github.com/ew-wlee/Blockchain-Verifiable-Signal/actions/workflows/platform.yml/badge.svg?branch=main)](https://github.com/ew-wlee/Blockchain-Verifiable-Signal/actions/workflows/platform.yml)
 
@@ -16,7 +16,7 @@ The browser interface, **Signal Archive**, makes these checks available without 
 
 - **Recover files.** Try three simulated storage conditions using real Reed–Solomon reconstruction. Filter corrupt fragments, recover from enough valid fragments, or see a safe rejection when too few remain. Download the six reconstructed files after a successful recovery.
 - **Verify a version.** Calculate a manifest's SHA-256 fingerprint in your browser and compare it with the live Sepolia registry. Recovery separately checks the complete bundle against the saved registry snapshot.
-- **Use precommitted signals.** The `SignalGate` contract enforces advance registration, provider identity, a validity window and single use. Its wallet interface records simulated actions, not asset trades. Transactions require a deployed, configured Sepolia gate and test ETH; see [gate setup](docs/platform-user-guide.md#one-time-signal-gate-setup).
+- **Use precommitted signals.** The `SignalGate` contract enforces advance registration, provider identity, a validity window and single use. Its wallet interface records simulated actions, not asset trades. The public website supplies a shared Sepolia gate; visitors need only their own wallet and test ETH for transactions; see [gate setup](docs/platform-user-guide.md#one-time-signal-gate-setup).
 
 ## Get started
 
@@ -38,10 +38,17 @@ The evaluation compares **RS(2,4), RS(3,6) and two full replicas** across two en
 
 Under default conditions, the RS schemes had slightly higher observed recovery rates. Under stress, two replicas achieved both higher recovery and lower communication cost. No incorrect object was accepted in the tested attempts. See the [evaluation report](report/04-member3-evaluation.md) for exact values, figures and assumptions, and the [reproduction guide](docs/part3-reproduction.md) to repeat the checks.
 
-Storage nodes and delays are simulated. Sepolia fingerprints identify registered versions; they do not prove source-data truth, model quality or profitability. The browser manifest check covers only that file's bytes. The retrieval model assumes an authentic saved chain snapshot, a trusted fragment catalog and three honest validators, and does not model shared infrastructure outages or full Byzantine consensus. Gate source and tests are included; website availability alone is not evidence of a completed gate deployment or wallet acceptance run.
+Storage nodes and delays are simulated. Sepolia fingerprints identify registered versions; they do not prove source-data truth, model quality or profitability. The browser manifest check covers only that file's bytes. The retrieval model assumes an authentic saved chain snapshot, a trusted fragment catalog and three honest validators, and does not model shared infrastructure outages or full Byzantine consensus. The shared SignalGate is deployed and configured on Sepolia; a completed public two-wallet acceptance run is not claimed. Local contract tests are separate evidence.
+
+## Team
+
+- **LI Zeyuan** — data and signal pipeline, backtesting, bundle packaging and on-chain registration; public web interface implementation and deployment; SignalGate implementation, website integration and Sepolia deployment.
+- **QIAN Zhukang** — erasure-coded recovery, fragment verification, storage-failure simulation, two-replica baseline and recovery demonstration.
+- **MA Xujia** — experiment execution, result auditing, statistical analysis, reproducibility checks and report integration.
 
 ## Documentation and source
 
+- [网站操作手册 · 简体中文](docs/platform-user-guide.zh-CN.md) — step-by-step guidance for the English interface.
 - [Website user guide](docs/platform-user-guide.md) — recovery, version checks, gate setup and wallet operations.
 - [Deployment tutorial · 中文](docs/free-platform-deployment.zh-CN.md) — free hosting and shared gate configuration.
 - [Experiment reproduction](docs/part3-reproduction.md) — execution, audit, statistics and independent replay.

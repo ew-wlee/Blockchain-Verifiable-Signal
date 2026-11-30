@@ -1,6 +1,6 @@
-# Reproduce the Member 3 evaluation
+# Reproduce MA Xujia's evaluation
 
-Run from the repository root with Python 3.12.14 (the version used for both the original and independent formal runs). This environment is separate from Member 1's Python 3.11 inference environment. Do not install the full project or download the model to reproduce retrieval/evaluation.
+Run from the repository root with Python 3.12.14 (the version used for both the original and independent formal runs). This environment is separate from LI Zeyuan's Python 3.11 inference environment. Do not install the full project or download the model to reproduce retrieval/evaluation.
 
 ## Environment
 

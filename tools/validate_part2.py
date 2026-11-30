@@ -1,4 +1,4 @@
-"""Read-only Part 2 validation against Member 1's existing frozen artifact."""
+"""Read-only Part 2 validation against LI Zeyuan's existing frozen artifact."""
 import csv
 import hashlib
 import itertools
