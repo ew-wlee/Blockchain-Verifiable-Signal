@@ -263,7 +263,10 @@ async function registerSignal() {
 const stateLabels={unregistered:'Not registered · confirm registration or check the original ticket.',waiting:'Waiting · the use window has not opened.',ready:'Ready · chain time is inside the use window.',expired:'Expired · register a new signal; editing the ticket cannot extend its window.',used:'Already used · this signal can be consumed only once.'};
 async function inspectSignal() {
   const revision=recordRevision.next(),input=$('signal-ticket').value,t=ticket(),address=gateAddress();
+  recordView={input,gate:address,state:'checking'};
+  message('signal-state','Checking the current chain status…');updateControls();
   message('signal-output','Reading the ticket’s public record from Sepolia…');
+  try {
   const gate=await checkedGate(rpc(),address),hash=await gate.hashSignal(t.provider,...argsOf(t));
   const [record,block]=await Promise.all([gate.getRecord(t.provider,hash),rpc().getBlock('latest')]);
   if(!recordRevision.current(revision) || input!==$('signal-ticket').value || !UI.sameAddress(address,selection().address))return;
@@ -271,6 +274,10 @@ async function inspectSignal() {
   message('signal-state',stateLabels[recordView.state],recordView.state==='ready'?'success-text':'');
   message('signal-output',`Provider: ${t.provider}\nCommitment: ${hash}\nRead from Sepolia block ${block.number}. Use window: ${new Date(t.valid_from*1000).toLocaleString()} – ${new Date(t.valid_until*1000).toLocaleString()}.`);
   $('lookup-provider').value=t.provider;$('lookup-commitment').value=hash;updateControls();countdown();
+  }catch(e){
+    if(recordRevision.current(revision)){recordView={input,gate:address,state:'unavailable'};message('signal-state','Current chain status unavailable. Click Check public record to retry.','error-text');updateControls();}
+    throw e;
+  }
 }
 function countdown() {
   if(!recordView)return;

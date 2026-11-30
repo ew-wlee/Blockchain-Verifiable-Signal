@@ -69,3 +69,8 @@ test('use checks the provider wallet and fresh chain time before requesting a tr
 test('registration retains the exact ticket, use window and confirmed transaction',async()=>{
   const h=harness();await h.run('registerSignal()');const t=JSON.parse(h.storage.get('signal-archive-ticket'));assert.equal(t.provider,A);assert.equal(t.valid_from,270);assert.equal(t.valid_until,2070);assert.match(t.registration_tx,/^0x/);assert.match(h.element('register-feedback').textContent,/confirmed/);
 });
+
+test('failed record refresh invalidates an earlier ready state until a successful retry',async()=>{
+  const h=harness();h.element('signal-ticket').value=JSON.stringify(ticket());await h.run('inspectSignal()');assert.equal(h.element('use-signal').disabled,false);
+  h.run("readProvider().getBlock=async()=>{throw Error('RPC timeout')}");await assert.rejects(h.run('inspectSignal()'),/RPC timeout/);assert.equal(h.element('use-signal').disabled,true);assert.equal(h.run('recordView.state'),'unavailable');assert.match(h.element('signal-state').textContent,/retry/);
+});
