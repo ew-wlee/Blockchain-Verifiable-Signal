@@ -31,7 +31,7 @@
 2. 使用 GitHub 登录，完成你自己的账号确认。注册条款、验证码和其他身份验证由你本人处理。
 3. 进入 Dashboard，选择 **New → Web Service**。
 4. 若需要连接 GitHub，仅授权本项目仓库 `ew-wlee/Blockchain-Verifiable-Signal` 即可，无需授予所有仓库访问权。
-5. 选择包含平台更新代码的分支。不要选尚未包含 `Dockerfile` 的旧 `main`。交付说明会列出实际分支名称。
+5. 平台代码当前位于 `public-signal-platform` 分支；合并到 `main` 后可选择 `main`。选择的分支必须包含根目录的 `Dockerfile`。
 
 如果仓库是公开的，也可以在 Web Service 的公开 Git URL 入口粘贴仓库地址，减少授权范围。分支仍需选对。
 
@@ -40,7 +40,7 @@
 填写或确认：
 
 - **Name**：例如 `signal-archive-ew-wlee`，若重名换一个名称。
-- **Branch**：平台更新所在分支。
+- **Branch**：`public-signal-platform`；合并后可改为 `main`。
 - **Root Directory**：留空，使用仓库根目录。
 - **Language / Runtime**：Docker。
 - **Dockerfile Path**：`./Dockerfile`。
