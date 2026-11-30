@@ -2,7 +2,7 @@
 
 Use the public workspace at **https://blockchain-verifiable-signal.onrender.com/**. You do not need to download the repository or run commands to use the website.
 
-[Project home](../README.md) · [项目中文介绍](../README.zh-CN.md) · [Hosting tutorial · 中文](free-platform-deployment.zh-CN.md)
+[简体中文操作手册](platform-user-guide.zh-CN.md) · [Project home](../README.md) · [项目中文介绍](../README.zh-CN.md) · [Hosting tutorial · 中文](free-platform-deployment.zh-CN.md)
 
 ## Before you start
 
@@ -18,9 +18,9 @@ The free hosting service can sleep after inactivity. Allow it time to wake up be
 
 ### Deployment status
 
-At the documentation check on **30 November 2026**, the website was online, but its public configuration did not yet contain a SignalGate address. The contract implementation and local tests are available; this does not establish that a gate is deployed or that public wallet acceptance checks have been completed.
+As of **30 November 2026**, the public website is configured with the shared Sepolia SignalGate at **`0xc800ee983E46421039F2701c9edF0Bb0627F1036`**. Ordinary visitors do not enter this address or deploy a contract. Each provider uses their own wallet against the same shared contract; owning a ticket does not let someone impersonate its provider.
 
-Use the current screen to determine the next step: **Gate deployment required** means setup is needed; **Gate address configured** means an address is supplied, but it still needs the code and interaction checks described below. Recovery and manifest verification work independently of gate setup.
+An address being supplied is distinct from a successful live code check. The page first reports **Address provided**, then **Contract code and record interface verified on Sepolia** after checking runtime bytecode and the record interface. If that check fails, use **Retry contract check**; a failed query is not proof of a valid or invalid deployment. Recovery and manifest verification are independent of gate setup. Deployment and local contract tests do not establish completion of the public two-wallet acceptance run.
 
 ### A few terms
 
@@ -89,7 +89,7 @@ The server does not need a private key. Do not enter a recovery phrase, wallet p
 
 1. Open **Signal gate**, then click **Connect wallet**.
 2. Approve the connection for the intended account and switch to Sepolia when prompted.
-3. Expand **Set up a gate contract**, if collapsed.
+3. Expand **Advanced setup**, if collapsed.
 4. Click **Deploy gate with wallet**. Confirm the website prompt, then review the deployment transaction in your wallet. Check that the network is Sepolia before approving.
 5. Wait for chain confirmation. A submitted transaction alone is not a successful deployment.
 6. On success, the page displays **SignalGate deployed**, the contract address and a deployment transaction URL. Open that URL on Sepolia Etherscan and confirm its status is **Success**.
@@ -111,12 +111,18 @@ The new address is saved in this browser. It is not automatically published to o
 3. Choose **Save and deploy** to restart the existing build with the new runtime variable. Saving without deploying does not activate the value in the running service. No private key is required.
 4. Wait until the deployment is **Live**.
 5. Open the public website in a fresh browser profile or incognito window so a saved custom address does not override the shared configuration.
-6. Open **Signal gate**. Expect **Gate address configured**, and confirm the address matches your deployment.
-7. Expand **Set up a gate contract** and click **Check and save**. The site checks that the Sepolia address has code, its runtime bytecode matches this project's gate build, and its record-query interface responds.
+6. Open **Signal gate**. Expect **Site-shared Sepolia gate contract**, and confirm the full address matches your deployment.
+7. Wait for the automatic code check to pass, or click **Retry contract check**. No custom address needs to be saved. The site checks that the Sepolia address has code, its runtime bytecode matches this project's gate build, and its record-query interface responds.
 
 **Check and save only changes the current browser's custom address.** The Render variable supplies the default to everyone. A configured-address label alone is not proof that all wallet operations have been tested.
 
 Changing the gate source or compiler settings can change the expected runtime hash. Investigate a bytecode mismatch after an update rather than bypassing it.
+
+### Shared default versus a browser override
+
+The full shared address, **Copy address** and **View on Etherscan** are shown on the Signal gate screen. **Advanced setup** is collapsed by default and is for developers or other deployments. **Check and save** validates an alternative address before changing this browser's selection. It does not change the Render variable for other visitors.
+
+A different selection is labelled **Custom contract in this browser**. Click **Use site default** to remove only the address override. The saved ticket remains. If it belongs to another contract, the page explains the mismatch: return to that contract or register a new signal on the shared default. Do not edit the ticket's address to move an existing registration; commitments are contract-specific.
 
 ## Register and use a signal
 
@@ -127,7 +133,7 @@ Once the shared gate is configured, use the same provider wallet for registratio
 1. Open **Signal gate** and click **Connect wallet**.
 2. Under **Register a signal**, choose an **Asset** (`BTCUSDT` or `ETHUSDT`) and an **Action** (`Buy`, `Sell` or `Hold`).
 3. Click **Register on Sepolia**. The website creates a unique ticket and asks the contract to register its commitment.
-4. Approve the wallet transaction, then wait for confirmation. Expect **Registered on Sepolia**, a provider address, **Use after**, **Expires** and a transaction URL.
+4. Approve the wallet transaction, then wait for confirmation. Expect **Registration confirmed**, with a clickable transaction hash and confirmation block. Use **Check public record** to read the provider and use window.
 5. Click **Download ticket** and keep the file. The page also saves the latest ticket in this browser. Registering another signal replaces the browser's latest ticket, so download each ticket you want to retain.
 
 The window starts **two minutes after the latest chain block used when the ticket is created**, and lasts **30 minutes**. It is not two minutes after registration confirms. Registration must confirm before the window begins. If approval or confirmation takes too long, create a fresh registration with a new ticket.
@@ -136,12 +142,12 @@ The window starts **two minutes after the latest chain block used when the ticke
 
 1. Keep the original ticket in **Saved signal ticket**, or restore it with **Import ticket**.
 2. Click **Check public record**. This reads the contract and reports whether the signal is unregistered, waiting, ready, expired or already used. It does not send a transaction.
-3. Wait until **Ready to use**. Time is determined by the chain, not just your computer clock.
+3. Wait until **Ready** is reported from a fresh chain query. Time is determined by the chain, not just your computer clock.
 4. Click **Use original signal**. A read-only preflight runs first. If it passes, approve the transaction in your wallet.
-5. Wait for confirmation. Expect **Signal used once. No assets were traded.** Follow the transaction URL to inspect the receipt.
-6. Try **Use original signal** again. Expect rejection because the commitment has already been consumed.
+5. Wait for confirmation. Expect a successful confirmation in the transaction area and **Already used** in the refreshed record. No assets were traded. Follow the transaction link to inspect the receipt.
+6. The refreshed **Already used** state disables further use. Local contract tests separately verify that another consumption is rejected.
 
-To use a saved ticket after refreshing or on another computer, set the same gate address, import the ticket and connect its provider wallet. The ticket does not authorize another account to consume that provider's signal.
+To use a saved ticket after refreshing or on another computer, use its original gate (normally the site default), import the ticket and connect its provider wallet. The ticket does not authorize another account to consume that provider's signal.
 
 ### Test a changed action
 
@@ -157,18 +163,28 @@ This checks the contract's response to the supplied arguments. It is not an exec
 
 1. Under **Check and use a signal**, enter a **Provider address** and its **Commitment**.
 2. Click **Look up another provider**.
-3. Inspect the registration time, use window and used state returned from Sepolia. A missing registration is reported as **Not registered**.
+3. Inspect the returned status and Sepolia block number. Use the ticket check for its full use window. A missing registration is reported as **Not registered**.
 
 The provider address identifies the account; the commitment identifies one signal in that account's namespace. Neither is a private key. Public lookup does not require a connected wallet.
 
 ### Two-account acceptance check
 
 1. Wallet A registers a signal and saves its ticket.
-2. Switch to wallet B and reconnect. Import A's ticket and try to use it. The interface should report a different provider account; the contract also binds consumption to the caller.
+2. Switch to wallet B. Import A's ticket and try to use it. The interface should report a different provider account; the contract also binds consumption to the caller.
 3. Wallet B registers a separate signal and saves its own ticket. It can consume its signal during its window without changing A's record.
-4. Switch back to A, reconnect and import A's ticket to check or use it.
+4. Switch back to A, import A's ticket to check or use it.
 
 The contract allows multiple provider addresses. This demonstrates account isolation, not a benchmark of large-scale traffic or a multi-party consensus protocol.
+
+## Feedback, pending transactions and retries
+
+The wallet header shows the current account or **Switch to Sepolia** when the network is wrong. Account and network changes refresh the identity automatically. Read-only recovery and public checks work without a connected wallet.
+
+During registration, use or deployment, the page distinguishes waiting for wallet confirmation, transaction submission and chain confirmation. The transaction hash is a clickable Etherscan link and remains visible even if confirmation times out. An unresolved transaction is saved in this browser across reloads. Use **Check transaction receipt** to query it; the website never automatically sends it again. Conflicting operations are disabled while a wallet operation or unresolved transaction is in progress. If the wallet is cancelled before submission, no transaction hash is issued.
+
+**Check public record** reports waiting, ready, expired, used or not registered using the latest chain block. The countdown is an estimate; reaching zero triggers another chain query. It does not authorize use from the computer clock. **Use original signal** also performs a fresh chain check and contract preflight. Expired or used tickets require a new registration, not repeated clicks.
+
+Errors appear near the relevant action. Failed live queries can be retried with the same check button. Changing the selected manifest clears its previous result, including results from an older in-flight query. A saved-snapshot match and a live Sepolia match remain separate results. Ticket import errors preserve the imported text so it can be inspected; copy and download actions report their outcome locally.
 
 ## What counts as successful gate integration
 
@@ -187,7 +203,7 @@ Commitments enforce advance registration relative to their use window. They do n
 - **Website takes time to open:** the free service may be waking up. Wait, then retry. A failed request is not a successful check.
 - **No wallet detected:** use a browser with an Ethereum wallet extension. Recovery and version checks remain available without it.
 - **Gate deployment required:** a maintainer must deploy the contract and set `SIGNAL_GATE_ADDRESS`, or supply an existing matching gate address.
-- **Gate configured, but operations fail:** confirm it is a SignalGate on Sepolia, not the SignalRegistry. Use **Check and save** to check code and interface.
+- **Gate configured, but operations fail:** confirm it is a SignalGate on Sepolia, not the SignalRegistry. Use **Retry contract check** to check code and interface.
 - **Bytecode does not match:** confirm the address and deployed build. Do not bypass the check with an arbitrary contract.
 - **Not registered:** check the provider, gate and ticket. Changed fields or an unconfirmed registration may explain the result.
 - **Window has not opened:** wait for chain time to reach the start. Refresh with **Check public record**.

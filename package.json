@@ -6,6 +6,7 @@
   "scripts": {
     "compile": "hardhat compile",
     "test": "hardhat test",
+    "test:web": "node --test tests_web/ui-interactions.test.cjs",
     "web:build": "hardhat compile && node scripts/build-platform.cjs",
     "web:start": "python -m web_service.server",
     "wallet:setup": "hardhat run scripts/setup-test-wallet.ts",

@@ -1,4 +1,4 @@
-# Member 1 思路：Step 1–3
+# LI Zeyuan 思路：Step 1–3
 
 ## Step 1：固定数据、模型和信号
 

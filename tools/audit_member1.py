@@ -1,4 +1,4 @@
-"""Independent Member 1 audit. Offline by default; --rpc-url enables read-only receipt checks.
+"""Independent LI Zeyuan audit. Offline by default; --rpc-url enables read-only receipt checks.
 
 Run from repository root: python -m tools.audit_member1 --output artifacts/part2/member1_audit.json
 """

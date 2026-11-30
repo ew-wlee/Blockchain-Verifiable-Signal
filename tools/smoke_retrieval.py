@@ -1,4 +1,4 @@
-"""Integration pilot, not Member 3's final statistical evaluation.
+"""Integration pilot, not MA Xujia's final statistical evaluation.
 
 python -m tools.smoke_retrieval --output artifacts/part2/pilot.json
 """

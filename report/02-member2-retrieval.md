@@ -1,10 +1,10 @@
-# Member 2 Retrieval Verification and Baseline
+# QIAN Zhukang — Retrieval Verification and Baseline
 
 ## Result and scope
 
-The frozen Member 1 six-file bundle is encoded, retrieved, actually reconstructed and independently checked against the saved Sepolia registration. Both RS(2,4) and RS(3,6), a two-copy baseline, three honest validators and a two-of-three acceptance rule are implemented. This is a local simulator with an offline registry snapshot, not a new consensus protocol or a complete Proof of Retrievability.
+LI Zeyuan's frozen six-file bundle is encoded, retrieved, actually reconstructed and independently checked against the saved Sepolia registration. Both RS(2,4) and RS(3,6), a two-copy baseline, three honest validators and a two-of-three acceptance rule are implemented. This is a local simulator with an offline registry snapshot, not a new consensus protocol or a complete Proof of Retrievability.
 
-Python 3.11+ and the standard library are sufficient for Part 2. Run commands from the repository root. No model download, wallet, RPC connection or editable installation is needed for retrieval. Full Member 1 inference has its own heavier dependencies.
+Python 3.11+ and the standard library are sufficient for Part 2. Run commands from the repository root. No model download, wallet, RPC connection or editable installation is needed for retrieval. LI Zeyuan's full inference pipeline has its own heavier dependencies.
 
 ## Run and inspect
 
@@ -31,7 +31,7 @@ A deterministic, uncompressed ZIP envelope stores the six original files with fi
 Validation independently checks:
 
 1. Exact six-file set and bounded, uncompressed ZIP entries; no path extraction from untrusted names.
-2. Canonical manifest, every content-file size and SHA256, sorted file list, recomputed payload commitment and objectId using Member 1's standalone verifier.
+2. Canonical manifest, every content-file size and SHA256, sorted file list, recomputed payload commitment and objectId using LI Zeyuan's standalone verifier.
 3. SHA256 of recovered manifest bytes against the recorded manifest_hash.
 4. Data, signal and model commitment bindings against the saved registry record.
 5. Reconstructed envelope SHA256 against the transport catalog.
@@ -69,7 +69,7 @@ Three separate validator calls each re-open the recovered bytes and run all bund
 
 `corrupted_data_acceptance_count`: detects accepted bytes not passing the trusted expected-bundle checks. A zero count is an implementation invariant in this model, not a claim of universal adversarial security.
 
-## Member 3 API and output contract
+## API for MA Xujia and output contract
 
 ```python
 import json
@@ -86,7 +86,7 @@ record, recovered_bytes = run_round(prepared, env, seed=0, round_number=0,
                                     run_id='final-run', config_id='default-rs-3-6')
 ```
 
-Use `prepare` once per scheme and reuse it. For the baseline use `scheme='replication'`; k/n become 1/2. `configs/retrieval.json` freezes the six configurations and the extra timing assumptions. The full 30 seeds × 100 rounds × 6 configurations have now been executed and replay-checked. Member 3 can use `artifacts/part2-validation-20261115/rounds.csv` and `seed_totals.json`; seed-level 95% CIs, figures and final interpretation remain their work.
+Use `prepare` once per scheme and reuse it. For the baseline use `scheme='replication'`; k/n become 1/2. `configs/retrieval.json` freezes the six configurations and the extra timing assumptions. The full 30 seeds × 100 rounds × 6 configurations have now been executed and replay-checked. MA Xujia can use `artifacts/part2-validation-20261115/rounds.csv` and `seed_totals.json`; seed-level 95% CIs, figures and final interpretation remain their work.
 
 Each round contains run_id, config_id, seed, round, scheme, k/n, object_id, fragment_count, storage_bytes/overhead, requested/valid_fragments, valid_indices, recovered, hash_match, reconstructed hashes, payload_commitment, votes, accepted, failure_reason, completion_time, deadline, request/response/evidence/total bytes, environment, node states and rejection events. Time is always milliseconds. Completion time is null if reconstruction fails. Avoid treating failure completion times as zero when reporting conditional means.
 
@@ -98,7 +98,7 @@ Serialize votes/events/states as JSON strings when exporting to CSV. The API doe
 - `artifacts/part2/insufficient.json`, `deadline.json`, `replication.json`: controlled scenarios.
 - `artifacts/part2/pilot.json`: 6 configurations × 3 seeds × 30 rounds = 540 integration rounds; zero corrupted acceptances. Not final evaluation and not selected for favorable outcomes.
 - `artifacts/part2/member1_audit.json`: independently recomputed local checks and a fresh read-only Sepolia receipt/event query.
-- `artifacts/part2/backtest_recheck.json`: frozen backtest results recomputed with Member 1's implementation.
+- `artifacts/part2/backtest_recheck.json`: frozen backtest results recomputed with LI Zeyuan's implementation.
 - `artifacts/part2/tests.txt`: test execution record.
 
 The complete evidence set is indexed in `artifacts/part2-validation-20261115/README.md`. Full and edge validation commands are `python -m tools.validate_part2` and `python -m tools.validate_part2_edges` with a new `PART2_REPORT_DIR`. No frozen Step 1/2/3 evidence, contract, registration or historical handoff files were overwritten.

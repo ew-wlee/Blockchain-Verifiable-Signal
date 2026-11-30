@@ -1,1 +1,1 @@
-"""Member 2: offline verifiable retrieval; Python 3.11+, standard library only."""
+"""QIAN Zhukang: offline verifiable retrieval; Python 3.11+, standard library only."""

@@ -25,6 +25,7 @@ jobs:
           python-version: '3.12'
       - run: npm ci --ignore-scripts
       - run: npm test
+      - run: node --test tests_web/ui-interactions.test.cjs
       - run: npx tsc --noEmit
       - run: npm run web:build
       - run: python -m unittest discover -s tests_web -v
