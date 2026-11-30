@@ -159,8 +159,8 @@ export function objectIdFromManifest(manifest: Record<string, unknown>): string 
 export function runPythonVerifier(
   manifestHash: string
 ): Record<string, unknown> {
-  const venvPython = path.join(PROJECT_ROOT, ".venv", "bin", "python");
-  const python = fs.existsSync(venvPython) ? venvPython : "python3";
+  const venvPython = path.join(PROJECT_ROOT, ".venv", process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python");
+  const python = process.env.PYTHON || (fs.existsSync(venvPython) ? venvPython : process.platform === "win32" ? "python" : "python3");
   const verifier = path.join(PROJECT_ROOT, "tools", "verify_bundle.py");
   const completed = spawnSync(
     python,
@@ -177,7 +177,7 @@ export function runPythonVerifier(
   );
   if (completed.status !== 0) {
     throw new Error(
-      `Step 2 standalone bundle verifier failed: ${completed.stdout || completed.stderr}`
+      `Step 2 standalone bundle verifier failed: ${completed.error?.message || completed.stdout || completed.stderr}`
     );
   }
   const report = JSON.parse(completed.stdout) as Record<string, unknown>;

@@ -1,0 +1,72 @@
+name: Platform checks
+
+on:
+  push:
+    branches: [main, public-signal-platform]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npx tsc --noEmit
+      - run: npm run web:build
+      - run: python -m unittest discover -s tests_web -v
+      - run: python -m unittest discover -s tests_part2 -v
+      - run: python -m unittest discover -s tests_part3 -v
+      - name: Build deployment image
+        run: docker build -t signal-archive:check .
+      - name: Verify actual container startup and recovered downloads
+        run: |
+          docker run --detach --name signal-archive-check --publish 8080:8080 signal-archive:check
+          python - <<'PY'
+          import io, json, time, urllib.request, zipfile
+          from pathlib import Path
+          base = 'http://127.0.0.1:8080'
+          for attempt in range(30):
+              try:
+                  with urllib.request.urlopen(base + '/api/health', timeout=2) as response:
+                      assert json.load(response)['ok']
+                  break
+              except OSError:
+                  time.sleep(1)
+          else:
+              raise RuntimeError('Container did not become ready')
+          with urllib.request.urlopen(base + '/', timeout=5) as response:
+              assert b'Signal Archive' in response.read()
+          for scenario in ('normal', 'partial', 'insufficient'):
+              with urllib.request.urlopen(base + '/api/recover/' + scenario, timeout=60) as response:
+                  result = json.load(response)
+              assert result['accepted'] == (scenario != 'insufficient'), result
+              if result['accepted']:
+                  with urllib.request.urlopen(base + result['download_url'], timeout=30) as response:
+                      data = response.read()
+                  with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                      assert len(archive.namelist()) == 6
+                      for name in archive.namelist():
+                          assert archive.read(name) == (Path('artifacts/step2/bundle') / name).read_bytes()
+              else:
+                  assert result['download_url'] is None
+          print('Container smoke passed: actual recovered files match the frozen source.')
+          PY
+      - name: Container logs and cleanup
+        if: always()
+        run: |
+          docker logs signal-archive-check 2>/dev/null || true
+          docker rm -f signal-archive-check 2>/dev/null || true

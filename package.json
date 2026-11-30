@@ -6,6 +6,8 @@
   "scripts": {
     "compile": "hardhat compile",
     "test": "hardhat test",
+    "web:build": "hardhat compile && node scripts/build-platform.cjs",
+    "web:start": "python -m web_service.server",
     "wallet:setup": "hardhat run scripts/setup-test-wallet.ts",
     "preflight": "hardhat run scripts/preflight.ts --network sepolia",
     "deploy:sepolia": "hardhat run scripts/deploy.ts --network sepolia",
