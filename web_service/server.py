@@ -10,7 +10,7 @@ import time
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from .recovery import ROOT, SCENARIOS, execute
+from .recovery import ROOT, SCENARIOS, execute, storage
 
 STATIC = ROOT / 'web' / 'dist'
 ANCHOR = json.loads((ROOT / 'deployments/sepolia.json').read_text())
@@ -70,6 +70,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json(200, self.registry_record())
                 except Exception:
                     return self.json(503, {'error': 'Live Sepolia query unavailable. No live verification was completed.'})
+            if path.startswith('/api/storage/'):
+                scenario = path.removeprefix('/api/storage/')
+                if scenario not in SCENARIOS:
+                    return self.json(404, {'error': 'Unknown scenario'})
+                return self.json(200, storage(scenario))
             if path.startswith('/api/recover/') or path.startswith('/api/download/'):
                 scenario = path.rsplit('/', 1)[-1]
                 if scenario not in SCENARIOS:

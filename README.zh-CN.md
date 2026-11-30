@@ -16,13 +16,13 @@
 
 ## 可以体验哪些功能
 
-- **恢复资料：** 选择正常、部分故障或碎片不足的场景，运行实际的 Reed–Solomon 解码与文件校验。坏片段会被过滤，碎片不足时明确拒绝；成功后可下载重建出的六个文件。
+- **恢复资料：** 先把已登记的研究资料包准备成六个存储碎片，再主动模拟故障，最后运行实际的 Reed–Solomon 解码与文件校验。可以比较完整存储、部分故障和碎片不足的情况；成功后可下载重建出的六个文件。
 - **核对版本：** 在浏览器中计算 manifest（资料包清单）的 SHA-256 指纹，与实时查询的 Sepolia 登记记录比较。完整资料包的检查由恢复流程完成，使用保存的链上登记快照。
 - **按规则使用信号：** `SignalGate` 合约检查信号是否提前登记、提交者是否正确、时间是否有效，以及是否已使用过。这里只记录模拟操作，不买卖真实资产。网站已配置共享门控合约，访客无需自行部署或填写地址；登记和使用需要自己的钱包与 Sepolia 测试币，具体见[中文操作手册](docs/platform-user-guide.zh-CN.md)。
 
 ## 从哪里开始
 
-**直接体验：** 打开[网站](https://blockchain-verifiable-signal.onrender.com/)，选择 **Partial failure**，点击 **Recover research files**，即可看到部分节点失效时的恢复过程。恢复与文件指纹核对都不需要钱包。各按钮的操作顺序、预期结果和下载说明见[中文操作手册](docs/platform-user-guide.zh-CN.md)。免费服务闲置后可能休眠，首次打开需要等待唤醒。
+**直接体验：** 打开[网站](https://blockchain-verifiable-signal.onrender.com/)，依次点击 **Prepare demo data**（准备资料）、选择 **Partial failure**、点击 **Simulate failure**（应用故障），最后点击 **Recover research files**（恢复资料）。恢复与文件指纹核对都不需要钱包。各按钮的操作顺序、预期结果和下载说明见[中文操作手册](docs/platform-user-guide.zh-CN.md)。免费服务闲置后可能休眠，首次打开需要等待唤醒。
 
 **本地运行：** 安装 Node.js 22、npm 和 Python 3.12，在仓库根目录执行：
 

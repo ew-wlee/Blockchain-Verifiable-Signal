@@ -17,14 +17,16 @@ LOCK = threading.Lock()
 @lru_cache(maxsize=1)
 def inputs():
     anchor = json.loads((ROOT / 'deployments/sepolia.json').read_text())
-    return anchor, prepare(pack_bundle(ROOT / 'artifacts/step2/bundle'), anchor)
+    payload = pack_bundle(ROOT / 'artifacts/step2/bundle')
+    files = tuple({'name': name, 'bytes': len(content)}
+                  for name, content in unpack_bundle(payload).items())
+    return anchor, prepare(payload, anchor), files
 
 
-@lru_cache(maxsize=3)
-def _execute(scenario):
+def storage_responses(prepared, scenario):
+    """The preview and recovery share the same deterministic byte-level faults."""
     if scenario not in SCENARIOS:
         raise ValueError('Unknown recovery scenario')
-    anchor, prepared = inputs()
     responses, nodes = [], []
     for i, shard in enumerate(prepared.fragments):
         silent = scenario != 'normal' and (i == 0 or (scenario == 'insufficient' and i >= 4))
@@ -34,6 +36,30 @@ def _execute(scenario):
         if not silent:
             data = bytes([shard[0] ^ 1]) + shard[1:] if corrupt else shard
             responses.append(Response(i, prepared.object_id, i, data, 20.0 + i * 10))
+    return responses, nodes
+
+
+def storage(scenario):
+    if scenario not in SCENARIOS:
+        raise ValueError('Unknown recovery scenario')
+    with LOCK:
+        _, prepared, files = inputs()
+        _, nodes = storage_responses(prepared, scenario)
+        return {'scenario': scenario, 'files': files, 'nodes': nodes,
+                'object_id': prepared.object_id, 'scheme': 'RS(3,6)',
+                'total_fragments': prepared.n, 'required_fragments': prepared.k,
+                'available_fragments': sum(n['status'] == 'available' for n in nodes),
+                'original_bytes': prepared.original_size,
+                'stored_bytes': sum(map(len, prepared.fragments)),
+                'network_mode': 'simulated_storage'}
+
+
+@lru_cache(maxsize=3)
+def _execute(scenario):
+    if scenario not in SCENARIOS:
+        raise ValueError('Unknown recovery scenario')
+    _, prepared, _ = inputs()
+    responses, nodes = storage_responses(prepared, scenario)
     result, payload = run_round(prepared, Environment(), responses=responses, run_id='public-web-demo')
     result.update(scenario=scenario, nodes=nodes, network_mode='simulated_storage',
                   anchor_mode='saved_sepolia_snapshot', required_fragments=prepared.k,

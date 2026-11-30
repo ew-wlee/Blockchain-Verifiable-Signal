@@ -6,6 +6,9 @@ let config, wallet, signer, account, recoveredResult;
 const UI = window.SignalUI;
 const manifestRevision = UI.revision();
 const recordRevision = UI.revision();
+const demoRevision = UI.revision();
+const demo = {storage:null, draft:null, busy:null};
+const conditionNames = {normal:'All nodes available', partial:'Partial failure', insufficient:'Not enough fragments'};
 const explorer = 'https://sepolia.etherscan.io';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const short = value => value ? `${value.slice(0,8)}…${value.slice(-6)}` : 'Not configured';
@@ -38,32 +41,113 @@ function route() {
   for(const el of document.querySelectorAll('.view')) el.hidden=el.id!==`view-${view}`;
   for(const el of document.querySelectorAll('[data-view]')) {const active=el.dataset.view===view;el.classList.toggle('active',active); if(active) el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');}
 }
-function renderNodes(nodes=[], indices=[], reconstructed=true) {
+function renderNodes(nodes=[], indices=[], reconstructed=true, events=[]) {
   $('nodes').innerHTML=Array.from({length:6},(_,i)=>{
     const node=nodes.find(n=>n.index===i);const status=node?.status||'';
-    return `<div class="node ${esc(status)} ${indices.includes(i)?'selected':''}"><span class="fragment" aria-hidden="true">▤</span><strong>Fragment ${i+1}</strong><small>${indices.includes(i)?(reconstructed?'Used to reconstruct':'Valid · below threshold'):({available:'Available',corrupt:'Corrupt · filtered',silent:'No response'}[status]||'Not tested')}</small></div>`;
+    const filtered=events.some(e=>e.index===i && e.reason==='fragment_hash_mismatch');
+    return `<div class="node ${esc(status)} ${indices.includes(i)?'selected':''}"><span class="fragment" aria-hidden="true">▤</span><strong>Fragment ${i+1}</strong><small>${indices.includes(i)?(reconstructed?'Used to reconstruct':'Valid · below threshold'):({available:'Available',corrupt:filtered?'Corrupt · filtered':'Corrupt',silent:'No response'}[status]||'Not prepared')}</small></div>`;
   }).join('');
 }
+function invalidateRecovery() {
+  demoRevision.next();recoveredResult=null;
+  $('recovery-output').hidden=true;$('recovery-output').innerHTML='';
+  message('recovery-feedback','');
+}
+function renderDemo() {
+  const ready=Boolean(demo.storage), locked=Boolean(demo.busy);
+  const pending=ready && demo.draft!==null && demo.draft!==demo.storage.scenario;
+  $('prepare-demo').hidden=ready;$('prepare-demo').disabled=locked;
+  $('prepare-demo').textContent=demo.busy==='prepare'?'Preparing fragments…':'Prepare demo data';
+  $('reset-demo').hidden=!ready&&!locked;
+  $('failure-step').hidden=!ready;$('recover-step').hidden=!ready;
+  $('failure-options').disabled=!ready||locked;
+  for(const input of document.querySelectorAll('[name="scenario"]')) input.disabled=!ready||locked;
+  $('apply-failure').disabled=!ready||locked||!pending;
+  $('apply-failure').textContent=demo.busy==='failure'?'Applying failure…':'Simulate failure';
+  $('run-recovery').disabled=!ready||locked||pending;
+  $('run-recovery').textContent=demo.busy==='recover'?'Recovering files…':'Recover research files';
+  $('recovery-lab').setAttribute('aria-busy',String(locked));
+  for(const [id,kind] of [['prepare-demo','prepare'],['apply-failure','failure'],['run-recovery','recover']]) {
+    if(demo.busy===kind) $(id).setAttribute('aria-busy','true');else $(id).removeAttribute('aria-busy');
+  }
+  $('bundle-files').hidden=!ready;$('node-legend').hidden=!ready;
+  $('applied-condition').textContent=ready?`Current storage: ${conditionNames[demo.storage.scenario]} · ${demo.storage.available_fragments} / 6 intact · 3 required`:'Current storage: not prepared';
+  $('recovery-condition').textContent=pending?'Selection not applied. Click Simulate failure before recovering.':ready?`Recover from: ${conditionNames[demo.storage.scenario]}. ${demo.storage.available_fragments} intact fragments available; 3 required.`:'Prepare the data first.';
+  renderNodes(demo.storage?.nodes,recoveredResult?.valid_indices,recoveredResult?.accepted,recoveredResult?.events);
+  $('node-caption').textContent=demo.busy==='recover'?'Running actual reconstruction and integrity checks…':recoveredResult?(recoveredResult.accepted?`${demo.storage.available_fragments} intact fragments available; ${recoveredResult.valid_fragments} collected and used to reconstruct the bundle.`:'Only two valid fragments were collected. Three are required; no recovered download is available.'):ready?`${demo.storage.available_fragments} intact fragments available; 3 needed. No reconstruction has run.${pending?' The new selection has not been applied.':''}`:'Prepare the demo data to create six storage fragments.';
+  $('progress-prepare-status').textContent=ready?'Prepared':demo.busy==='prepare'?'Preparing…':'Start here';
+  $('progress-failure-status').textContent=!ready?'Optional · after preparation':pending?'Selection not applied':demo.storage.scenario==='normal'?'Optional · storage intact':`Applied · ${conditionNames[demo.storage.scenario]}`;
+  $('progress-recover-status').textContent=demo.busy==='recover'?'Recovering…':recoveredResult?(recoveredResult.accepted?'Recovered · snapshot checked':'Rejected · below threshold'):ready?(pending?'Apply the selection first':'Ready to recover'):'After preparation';
+  const active=!ready?'prepare':pending||(!recoveredResult&&demo.storage.scenario==='normal'&&demo.busy!=='recover')?'failure':'recover';
+  for(const step of ['prepare','failure','recover']) {
+    const el=$(`progress-${step}`);if(step===active)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');
+  }
+}
+async function demoOperation(kind, operation) {
+  if(demo.busy)return;
+  const revision=demoRevision.next(), current=()=>demoRevision.current(revision);
+  demo.busy=kind;renderDemo();
+  const feedback={prepare:'prepare-feedback',failure:'failure-feedback',recover:'recovery-feedback'}[kind];
+  message(feedback,{prepare:'Preparing the registered bundle and encoding six fragments…',failure:'Simulating missing responses and damaged fragment bytes…',recover:'Reconstructing and checking the supplied bundle…'}[kind]);
+  try {await operation(current);}
+  catch(e) {if(current())message(feedback,'Service unavailable: '+errorText(e)+' Retry the same action.','error-text');}
+  finally {if(current()){demo.busy=null;renderDemo();}}
+}
+async function prepareDemo() {
+  if(demo.storage||demo.busy)return;
+  invalidateRecovery();
+  return demoOperation('prepare',async current=>{
+    const storage=await jsonFetch('/api/storage/normal');if(!current())return;
+    demo.storage=storage;demo.draft=null;
+    $('source-files').innerHTML=storage.files.map(file=>`<li><span>${esc(file.name)}</span><span>${esc(new Intl.NumberFormat('en-US').format(file.bytes))} bytes</span></li>`).join('');
+    message('prepare-feedback','Prepared: six registered source files encoded into six intact fragments.','success-text');
+    renderDemo();$('failure-heading').focus();
+  });
+}
+function selectFailure(value) {
+  if(!demo.storage||demo.busy||!['partial','insufficient'].includes(value))return;
+  invalidateRecovery();demo.draft=value;
+  message('failure-feedback',value===demo.storage.scenario?'This failure is already applied. Recover the current storage or choose another failure.':'Selection changed. Click Simulate failure to apply it; the nodes still show the current storage.');
+  renderDemo();
+}
+async function applyFailure() {
+  if(!demo.storage||demo.busy||!demo.draft||demo.draft===demo.storage.scenario)return;
+  const scenario=demo.draft;invalidateRecovery();
+  return demoOperation('failure',async current=>{
+    const storage=await jsonFetch(`/api/storage/${scenario}`);if(!current())return;
+    demo.storage=storage;
+    message('failure-feedback',`Applied: ${conditionNames[scenario]}. ${storage.available_fragments} intact fragments remain. Run recovery to check the responses.`,scenario==='insufficient'?'':'success-text');
+  });
+}
+function resetDemo() {
+  invalidateRecovery();demo.storage=null;demo.draft=null;demo.busy=null;
+  for(const input of document.querySelectorAll('[name="scenario"]'))input.checked=false;
+  $('source-files').innerHTML='';message('prepare-feedback','');message('failure-feedback','');
+  renderDemo();$('prepare-demo').focus();
+}
+function initDemo() {
+  renderDemo();
+  $('prepare-demo').onclick=prepareDemo;$('apply-failure').onclick=applyFailure;
+  $('reset-demo').onclick=resetDemo;$('run-recovery').onclick=runRecovery;
+  for(const input of document.querySelectorAll('[name="scenario"]'))input.onchange=()=>selectFailure(input.value);
+}
 async function runRecovery() {
-  notice('');const scenario=document.querySelector('[name="scenario"]:checked').value;
-  $('node-caption').textContent='Running actual reconstruction and integrity checks…';
-  $('recovery-output').hidden=true; $('recovery-feedback').textContent='Reconstructing and checking the supplied bundle…';
-  try {
-    const result=await jsonFetch(`/api/recover/${scenario}`);recoveredResult=result;
-    renderNodes(result.nodes,result.valid_indices,result.accepted);
+  if(!demo.storage||demo.busy||(demo.draft!==null&&demo.draft!==demo.storage.scenario))return;
+  const scenario=demo.storage.scenario;invalidateRecovery();
+  return demoOperation('recover',async current=>{
+    const result=await jsonFetch(`/api/recover/${scenario}`);if(!current())return;recoveredResult=result;
     $('recovery-feedback').textContent=result.accepted?'Recovery completed. Snapshot integrity checks passed.':'Expected rejection: only two valid fragments remain; three are required.';
-    $('node-caption').textContent=result.accepted?'Highlighted fragments were used to reconstruct the bundle.':'The recovery threshold was not reached. No recovered download is available.';
     const box=$('recovery-output');box.hidden=false;
     box.innerHTML=`<div class="result-head"><h2>${result.accepted?'Research bundle recovered':'Recovery safely rejected'}</h2><span class="status-label ${result.accepted?'':'fail'}">${result.accepted?'Verified against snapshot':'Insufficient valid fragments'}</span></div>
-      <div class="result-metrics"><div class="metric"><b>${result.valid_fragments} / ${result.required_fragments}</b><span>Valid fragments / required</span></div><div class="metric"><b>${result.accepted?'Match':'Not recovered'}</b><span>Saved manifest fingerprint</span></div><div class="metric"><b>${result.completion_time===null?'—':result.completion_time+' ms'}</b><span>Simulated service time</span></div></div>
+      <div class="result-metrics"><div class="metric"><b>${result.valid_fragments} / ${result.required_fragments}</b><span>Collected valid fragments / required</span></div><div class="metric"><b>${result.accepted?'Match':'Not recovered'}</b><span>Saved manifest fingerprint</span></div><div class="metric"><b>${result.completion_time===null?'—':result.completion_time+' ms'}</b><span>Simulated service time</span></div></div>
       ${result.accepted?`<p class="helper">Reconstructed manifest SHA-256</p><div class="hash">${esc(result.reconstructed_manifest_hash)}</div><div class="button-row"><a class="button primary" href="${esc(api(result.download_url))}">Download recovered files</a><button id="check-recovered-live" class="button secondary">Check against live Sepolia</button></div><p id="live-recovery-status" class="helper">Recovery checked the saved registry snapshot. Live Sepolia has not been queried for this result.</p>`:'<p>There are not enough distinct valid fragments to rebuild the file. The service does not substitute the original bundle for a failed recovery.</p>'}
       <button id="download-recovery-report" class="button secondary" style="margin-top:16px">Download recovery report</button><details><summary>Inspect execution evidence</summary><pre>${esc(JSON.stringify(result,null,2))}</pre></details>`;
     $('download-recovery-report').onclick=()=>download(`recovery-${scenario}.json`,result);
     if(result.accepted) $('check-recovered-live').onclick=()=>busy($('check-recovered-live'),async()=>{
       const status=$('live-recovery-status'); status.textContent='Reading Sepolia…';
-      try {const live=await jsonFetch('/api/registry');const matches=live.manifest_hash.toLowerCase()===result.reconstructed_manifest_hash.toLowerCase();status.textContent=matches?`Live match at Sepolia block ${live.block_number}.`:'Mismatch: recovered fingerprint differs from the live record.';status.className=`helper ${matches?'success-text':'error-text'}`;}catch(e){status.textContent=errorText(e);status.className='helper error-text';}
+      try {const live=await jsonFetch('/api/registry');if(!current())return;const matches=live.manifest_hash.toLowerCase()===result.reconstructed_manifest_hash.toLowerCase();status.textContent=matches?`Live match at Sepolia block ${live.block_number}.`:'Mismatch: recovered fingerprint differs from the live record.';status.className=`helper ${matches?'success-text':'error-text'}`;}catch(e){if(current()){status.textContent=errorText(e);status.className='helper error-text';}}
     });
-  }catch(e){$('node-caption').textContent='Recovery could not run. No new result was produced.';renderNodes();$('recovery-feedback').textContent='Service unavailable: '+errorText(e)+' Use Recover research files to retry.';}
+  });
 }
 async function verifyFile() {
   const revision=manifestRevision.next();
@@ -354,14 +438,13 @@ function renderDeployment() {
 }
 async function signingGateForDeployment(){if(!signer || wrongNetwork)await connect();await refreshWallet();if(!signer)throw new Error('Connect the intended wallet on Sepolia.');}
 async function init() {
-  route();renderNodes();window.addEventListener('hashchange',route);
+  route();initDemo();window.addEventListener('hashchange',route);
   try {
     config=await jsonFetch('/api/config');if(!E || !UI)throw new Error('The local browser libraries did not load. Refresh this page.');
     $('registry-link').href=`${explorer}/address/${config.registry_address}`;
     $('signal-ticket').value=localStorage.getItem('signal-archive-ticket')||'';
     renderDeployment();ticketFeedback();txOutput();updateControls();
     $('connect-wallet').onclick=()=>operate('connect-wallet','wallet-feedback',connect);
-    $('run-recovery').onclick=()=>busy($('run-recovery'),runRecovery,'Recovering files…');
     $('manifest-file').onchange=()=>{
       manifestRevision.next();$('verify-output').hidden=true;$('verify-output').innerHTML='';
       message('verify-feedback',$('manifest-file').files[0]?'File changed. Verify this file to obtain a new result.':'Choose a manifest to begin.');

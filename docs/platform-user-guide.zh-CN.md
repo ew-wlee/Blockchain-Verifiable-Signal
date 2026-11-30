@@ -17,20 +17,23 @@
 ## 第一次体验：恢复资料
 
 1. 点击左侧 **Recover files**。
-2. 在 **Choose a storage condition** 中选择 **Partial failure**（部分故障）。
-3. 点击 **Recover research files**，等待恢复和校验完成。
-4. 查看 **Fragment availability**：一个节点不回应，一个碎片损坏而被过滤；三个有效碎片被标记为用于恢复。
-5. 成功时会看到 **Research bundle recovered**，以及 **Verified against snapshot**（与保存的登记快照一致）。`3 / 3` 表示已收集的有效碎片数与恢复所需数量。
-6. 点击 **Download recovered files** 下载 ZIP，再解压。里面有行情、信号、回测摘要、配置、模型说明和 `manifest.json`，共六个文件。
-7. 点击 **Download recovery report** 可以保存本次执行记录；展开 **Inspect execution evidence** 可以直接查看记录。
-8. 若要另外向真实测试链查询，点击 **Check against live Sepolia**。只有成功显示匹配和查询区块编号后，才能说完成了实时链上核对。
+2. 点击 **Prepare demo data**（准备演示资料）。完成后会看到六个文件的名称与大小，以及六个完整碎片。这里使用已有的登记版本，不会随机生成新行情。
+3. 注意：六个文件先打包，再编码成六个碎片；不是一个文件对应一个碎片。任意三个完整碎片都能恢复整个资料包。
+4. 在 **Simulate storage failure** 中选择 **Partial failure**（部分故障），再点击 **Simulate failure**。只有应用成功后节点才改变：一个节点不回应，一个碎片损坏，剩四个完整碎片。此时还没有执行恢复。
+5. 点击 **Recover research files**，等待恢复和校验完成。损坏碎片检查后标为 **Corrupt · filtered**，三个有效碎片标为用于恢复，另一个完整碎片仍可用。
+6. 成功时会看到 **Research bundle recovered**，以及 **Verified against snapshot**（与保存的登记快照一致）。`3 / 3` 表示本次已收集的有效碎片数与恢复所需数量，不是当前存储中完整碎片的总数。
+7. 点击 **Download recovered files** 下载 ZIP，再解压。里面有行情、信号、回测摘要、配置、模型说明和 `manifest.json`，共六个文件。
+8. 点击 **Download recovery report** 可以保存本次执行记录；展开 **Inspect execution evidence** 可以直接查看记录。
+9. 若要另外向真实测试链查询，点击 **Check against live Sepolia**。只有成功显示匹配和查询区块编号后，才能说完成了实时链上核对。
 
 **快照校验和实时核对是两件事。** 恢复先用保存的链上登记快照检查资料。实时查询失败时，快照校验结果仍可成立，但不能把它称为实时查询成功。可再次点击实时核对按钮重试；服务可能缓存最近 30 秒的链上查询结果。
 
 另外两个场景也可以试：
 
-- **All nodes available：** 六个碎片都可用，但收集器拿到所需的三个有效碎片就停止，所以不一定显示收集了六个。
-- **Not enough fragments：** 只有两个有效碎片，少于三个的门槛。会显示 **Recovery safely rejected**，不提供恢复文件下载。这是预期拒绝，不是网站故障；仍可下载恢复报告。
+- **All nodes available：** 准备完成后直接点击恢复，跳过故障步骤。六个碎片都可用，但收集器拿到所需的三个有效碎片就停止。
+- **Not enough fragments：** 选择后点击 **Simulate failure**，再恢复。三个节点不回应、一个碎片损坏，仅剩两个完整碎片。会显示 **Recovery safely rejected**，不提供恢复文件下载。这是预期拒绝，不是网站故障；仍可下载恢复报告。
+
+修改故障选择会清除旧恢复结果，暂停恢复，直到点击 **Simulate failure** 应用新选择。**Current storage** 始终标明节点正在展示的已应用状态。操作失败会保留上一次确认的存储状态，可重试同一按钮。**Reset demo** 清除本页资料清单、故障和恢复结果，回到第一步；再准备后仍是原来的完整登记资料。刷新页面也会重新开始，各访客的演示步骤互不影响。
 
 页面中的毫秒数是模拟服务时间，不是浏览器耗时或链上确认速度。网站只运行预设的小型场景，不接受任意资料上传存储，也不运行模型推理。
 

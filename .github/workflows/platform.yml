@@ -52,8 +52,14 @@ jobs:
           with urllib.request.urlopen(base + '/', timeout=5) as response:
               assert b'Signal Archive' in response.read()
           for scenario in ('normal', 'partial', 'insufficient'):
+              with urllib.request.urlopen(base + '/api/storage/' + scenario, timeout=60) as response:
+                  storage = json.load(response)
+              assert len(storage['files']) == 6
+              assert storage['available_fragments'] == {'normal': 6, 'partial': 4, 'insufficient': 2}[scenario]
+              assert 'accepted' not in storage
               with urllib.request.urlopen(base + '/api/recover/' + scenario, timeout=60) as response:
                   result = json.load(response)
+              assert storage['nodes'] == result['nodes']
               assert result['accepted'] == (scenario != 'insufficient'), result
               if result['accepted']:
                   with urllib.request.urlopen(base + result['download_url'], timeout=30) as response:

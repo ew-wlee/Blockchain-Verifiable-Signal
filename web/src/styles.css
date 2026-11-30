@@ -7,3 +7,19 @@
 /* Interaction polish preserves the existing visual system. */
 .feedback:empty{display:none}.feedback{white-space:pre-line;overflow-wrap:anywhere}.feedback:focus{outline:2px solid #4685d8;outline-offset:5px}.wallet-summary{margin:0 0 12px;overflow-wrap:anywhere}.steps{margin-bottom:20px}.inline-file{min-height:46px;align-items:center}.inline-file:focus-within{outline:3px solid #4685d8;outline-offset:3px;border-radius:6px}.inline-file:has(input:disabled){opacity:.55;cursor:not-allowed}summary{padding:10px 0;min-height:44px}button:disabled{cursor:not-allowed}.card,.workspace-grid>*{min-width:0}.hash{display:block}.button{white-space:normal}#transaction-status a{overflow-wrap:anywhere}#wallet-feedback{margin-bottom:18px}#gate-check{margin-bottom:12px}
 @media(max-width:680px){.card-heading,.result-head{flex-wrap:wrap}.deployment-actions>.button{width:100%}.node small{text-align:center;font-size:.7rem}.button-row .text-link{padding:10px 0;min-height:44px}.topbar{flex-wrap:wrap}.topbar .button{margin-left:auto}.hash{font-size:.72rem}.nav-link{padding-left:6px;padding-right:6px}}
+
+/* Recovery follows preparation, an optional applied fault, then reconstruction. */
+.recovery-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;list-style:none;padding:0;margin:0 0 24px}
+.recovery-progress li{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:.85rem;background:var(--white)}
+.recovery-progress li[aria-current="step"]{border-color:var(--green);background:#f0faf6;color:var(--ink)}
+.step-number{display:grid;place-items:center;flex:0 0 28px;height:28px;border:1px solid var(--line);border-radius:50%;font-weight:700;font-size:.8rem}
+[aria-current="step"]>.step-number{border-color:var(--green);color:var(--green)}
+.recovery-progress small{display:block;font-size:.72rem;color:var(--muted);margin-top:2px}
+#recovery-lab>.card-heading{align-items:center;margin-bottom:18px}.button.compact{padding:7px 12px;font-size:.78rem;min-height:44px}
+.demo-explainer{margin:0 0 20px}.demo-explainer strong{display:block;color:var(--green);margin-bottom:5px}
+.lab-step{border-top:1px solid var(--line);margin-top:24px;padding-top:22px}.lab-step h2{margin-bottom:10px}
+.step-description{margin:0 0 16px}.applied-condition{margin:0;padding:10px 12px;background:var(--bg);border-radius:7px}
+.bundle-files{border-top:1px solid var(--line);margin-top:24px;padding-top:22px}.bundle-files h3{margin:5px 0 10px}.bundle-files>.helper{margin-top:8px}
+.source-files{padding:0;margin:16px 0;list-style:none;font-size:.77rem}.source-files li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.source-files li span:first-child{overflow-wrap:anywhere;min-width:0}.source-files li span:last-child{color:var(--muted);white-space:nowrap}
+@media(max-width:680px){.recovery-progress{gap:6px}.recovery-progress li{padding:10px 8px;align-items:flex-start;flex-direction:column;font-size:.76rem;gap:7px}.recovery-progress small{font-size:.68rem}.step-number{flex-basis:26px;width:26px;height:26px}.source-files{font-size:.72rem}}

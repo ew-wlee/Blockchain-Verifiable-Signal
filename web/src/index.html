@@ -5,8 +5,8 @@
   <meta name="description" content="Recover a quantitative research bundle, verify its registered version, and use precommitted signals on Sepolia.">
   <title>Signal Archive — recover, verify, use</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%231E3A5F'/%3E%3Cpath d='M8 26l8-12 7 15 9-19' fill='none' stroke='%235eead4' stroke-width='3'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=2">
-  <script defer src="ethers.min.js?v=6.17.0-umd"></script><script defer src="ui-state.js?v=2"></script><script defer src="app.js?v=2"></script>
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script defer src="ethers.min.js?v=6.17.0-umd"></script><script defer src="ui-state.js?v=2"></script><script defer src="app.js?v=3"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to workspace</a>
@@ -27,23 +27,50 @@
       <p id="wallet-status" class="helper wallet-summary" role="status">Not connected · public checks need no wallet</p><p id="wallet-feedback" class="helper feedback" role="status" tabindex="-1"></p>
       <section id="view-recover" class="view">
         <div class="eyebrow">DATA RECOVERY</div><h1>The original files.<br><span class="muted">Even when a node fails.</span></h1>
-        <p class="intro">Rebuild a BTC / ETH research bundle from surviving fragments, then check it against its registered fingerprint.</p>
-        <div class="context-strip"><span><b>6</b> stored fragments</span><span><b>3</b> needed to recover</span><span><b>2×</b> storage overhead</span><span class="chip">Simulated storage · real reconstruction</span></div>
+        <p class="intro">Prepare a BTC / ETH research bundle, simulate a storage failure, then recover the original files and check their registered fingerprint.</p>
+        <div class="context-strip"><span><b>6</b> encoded fragments</span><span><b>3</b> needed to recover</span><span><b>2×</b> storage overhead</span><span class="chip">RS(3,6)</span></div>
+        <ol class="recovery-progress" aria-label="Recovery demo steps">
+          <li id="progress-prepare" aria-current="step"><span class="step-number" aria-hidden="true">1</span><span>Prepare data<small id="progress-prepare-status">Start here</small></span></li>
+          <li id="progress-failure"><span class="step-number" aria-hidden="true">2</span><span>Simulate failure<small id="progress-failure-status">Optional · after preparation</small></span></li>
+          <li id="progress-recover"><span class="step-number" aria-hidden="true">3</span><span>Recover &amp; verify<small id="progress-recover-status">After preparation</small></span></li>
+        </ol>
         <div class="workspace-grid">
-          <article class="card">
-            <div class="card-heading"><div><div class="eyebrow">RECOVERY LAB</div><h2>Choose a storage condition</h2></div><span class="small-tag">RS(3,6)</span></div>
-            <fieldset class="scenarios"><legend class="sr-only">Recovery condition</legend>
-              <label class="scenario"><input type="radio" name="scenario" value="normal" checked><span><strong>All nodes available</strong><small>Six valid fragments respond.</small></span></label>
-              <label class="scenario"><input type="radio" name="scenario" value="partial"><span><strong>Partial failure</strong><small>One silent node and one corrupt fragment.</small></span></label>
-              <label class="scenario"><input type="radio" name="scenario" value="insufficient"><span><strong>Not enough fragments</strong><small>Only two valid fragments remain.</small></span></label>
-            </fieldset>
-            <button id="run-recovery" class="button primary full">Recover research files</button>
-            <p id="recovery-feedback" class="helper feedback" role="status" tabindex="-1"></p><p class="helper">No wallet needed. Runs the existing Python recovery and verification code on the service.</p>
+          <article id="recovery-lab" class="card">
+            <div class="card-heading"><div class="eyebrow">RECOVERY LAB · NO WALLET NEEDED</div><button id="reset-demo" class="button secondary compact" hidden>Reset demo</button></div>
+            <section aria-labelledby="prepare-heading">
+              <h2 id="prepare-heading">1. Prepare demo data</h2>
+              <p class="helper demo-explainer"><strong>Simulated storage. Real reconstruction.</strong> Use the project's fixed, registered research bundle. Prepare its fragments, then simulate damage to see what can be recovered.</p>
+              <button id="prepare-demo" class="button primary full">Prepare demo data</button>
+              <p id="prepare-feedback" class="helper feedback" role="status" tabindex="-1"></p>
+            </section>
+            <section id="failure-step" class="lab-step" aria-labelledby="failure-heading" hidden>
+              <h2 id="failure-heading" tabindex="-1">2. Simulate storage failure</h2>
+              <p class="helper step-description">Choose a fault, then apply it. Or skip this step to recover from intact storage.</p>
+              <fieldset id="failure-options" class="scenarios" disabled><legend class="sr-only">Failure to simulate</legend>
+                <label class="scenario"><input type="radio" name="scenario" value="partial"><span><strong>Partial failure</strong><small>One silent node, one corrupt fragment. Four remain intact.</small></span></label>
+                <label class="scenario"><input type="radio" name="scenario" value="insufficient"><span><strong>Not enough fragments</strong><small>Three silent nodes, one corrupt fragment. Only two remain intact.</small></span></label>
+              </fieldset>
+              <button id="apply-failure" class="button secondary full" disabled>Simulate failure</button>
+              <p id="failure-feedback" class="helper feedback" role="status" tabindex="-1"></p>
+            </section>
+            <section id="recover-step" class="lab-step" aria-labelledby="recover-heading" hidden>
+              <h2 id="recover-heading">3. Recover &amp; verify</h2>
+              <p id="recovery-condition" class="helper step-description">Prepare the data first.</p>
+              <button id="run-recovery" class="button primary full" disabled>Recover research files</button>
+              <p id="recovery-feedback" class="helper feedback" role="status" tabindex="-1"></p>
+            </section>
           </article>
           <article class="card node-card"><div class="card-heading"><div><div class="eyebrow">STORAGE NODES</div><h2>Fragment availability</h2></div></div>
+            <p id="applied-condition" class="helper applied-condition">Current storage: not prepared</p>
             <div id="nodes" class="nodes" aria-label="Six storage fragments"></div>
-            <div class="node-legend"><span>Available</span><span>Corrupt / filtered</span><span>No response</span></div>
-            <p id="node-caption" class="helper">Run a scenario to inspect the actual responses and selected fragments.</p>
+            <div id="node-legend" class="node-legend" hidden><span>Available</span><span>Corrupt</span><span>No response</span></div>
+            <p id="node-caption" class="helper">Prepare the demo data to create six storage fragments.</p>
+            <section id="bundle-files" class="bundle-files" aria-labelledby="bundle-heading" hidden>
+              <div class="eyebrow">SOURCE BUNDLE</div><h3 id="bundle-heading">Six files → six encoded fragments</h3>
+              <p class="helper">The files are packed together, then encoded with redundancy. A fragment is a piece of the whole bundle, not one file.</p>
+              <ul id="source-files" class="source-files" aria-label="Files in the registered research bundle"></ul>
+              <p class="helper">Any three intact fragments can reconstruct all six original files.</p>
+            </section>
           </article>
         </div>
         <article id="recovery-output" class="card result" hidden aria-live="polite"></article>

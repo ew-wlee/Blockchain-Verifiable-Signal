@@ -33,14 +33,14 @@ An address being supplied is distinct from a successful live code check. The pag
 
 ## Recover research files
 
-Open **Recover files**. The demonstration uses six RS(3,6) fragments; three distinct valid fragments are needed to recover the bundle.
+Open **Recover files**. Follow **Prepare data → Simulate failure → Recover & verify**. Storage and faults are simulated; encoding, reconstruction and integrity checks use the project's fixed, registered research bundle. Preparation does not generate new market data.
 
 ### Try a partial failure first
 
-1. Select **Partial failure**.
-2. Click **Recover research files** and wait for the result.
-3. Inspect **Fragment availability**. One node does not respond, one fragment is corrupt and filtered out, and three valid fragments are highlighted as used to reconstruct the bundle.
-4. Expect **Research bundle recovered** and **Verified against snapshot**, with **3 / 3** valid fragments required for recovery.
+1. Click **Prepare demo data**. Inspect the six source filenames and sizes and six intact storage fragments. The files are packed together and encoded with RS(3,6); each fragment is a piece of the whole bundle, not one source file. Any three intact fragments can reconstruct all six files.
+2. Select **Partial failure**, then click **Simulate failure**. Only applying the selection changes the nodes: one node does not respond, one fragment is corrupt and four remain intact. Reconstruction has not run yet.
+3. Click **Recover research files** and wait for the result. The corrupt fragment is checked and labelled **Corrupt · filtered**. Three valid fragments are highlighted as used to reconstruct the bundle; the fourth intact fragment remains available.
+4. Expect **Research bundle recovered** and **Verified against snapshot**, with **3 / 3** collected valid fragments / required. This is distinct from the four intact fragments currently available in storage.
 5. Click **Download recovered files**. Extract the ZIP to inspect the six files. These are the reconstructed bytes, not a substitute download of the originals after failed recovery.
 6. Click **Download recovery report** for the JSON execution record. Expand **Inspect execution evidence** to read it in the page.
 
@@ -48,8 +48,10 @@ The initial comparison uses the saved Sepolia registry snapshot. For a separate 
 
 ### Compare the other conditions
 
-- **All nodes available:** six valid fragments are available. The collector stops after receiving the three needed to reconstruct the bundle, so the result need not show six collected valid fragments.
-- **Not enough fragments:** only two valid fragments remain. Expect **Recovery safely rejected** and **2 / 3**. There is no recovered-file download. A recovery report is still available.
+- **All nodes available:** after preparation, skip the failure step and recover directly. Six intact fragments are available. The collector stops after receiving the three needed to reconstruct the bundle.
+- **Not enough fragments:** select this option, click **Simulate failure**, then recover. Three nodes do not respond and one fragment is corrupt, leaving two intact fragments. Expect **Recovery safely rejected** and **2 / 3**. There is no recovered-file download. A recovery report is still available.
+
+Changing the failure selection clears the previous recovery result and pauses recovery until the new selection is applied. **Current storage** always identifies the applied condition shown by the nodes. Failed actions retain the last confirmed storage state and can be retried. **Reset demo** clears this page's files, faults and results and returns to preparation; preparing again restores the same intact registered bundle. Reloading also starts over. Visitors do not share mutable demo state.
 
 An expected rejection demonstrates the threshold rule; it is not a website crash. The displayed milliseconds are simulated service time, not measured browser, decoding or blockchain latency. Fixed scenario results are cached after execution within the service process.
 

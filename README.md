@@ -14,13 +14,13 @@ The browser interface, **Signal Archive**, makes these checks available without 
 
 ## What you can do
 
-- **Recover files.** Try three simulated storage conditions using real Reed–Solomon reconstruction. Filter corrupt fragments, recover from enough valid fragments, or see a safe rejection when too few remain. Download the six reconstructed files after a successful recovery.
+- **Recover files.** Prepare the registered research bundle as six storage fragments, apply a simulated failure, then run real Reed–Solomon reconstruction. Compare intact storage, partial failure and too few surviving fragments. Download the six reconstructed files after a successful recovery.
 - **Verify a version.** Calculate a manifest's SHA-256 fingerprint in your browser and compare it with the live Sepolia registry. Recovery separately checks the complete bundle against the saved registry snapshot.
 - **Use precommitted signals.** The `SignalGate` contract enforces advance registration, provider identity, a validity window and single use. Its wallet interface records simulated actions, not asset trades. The public website supplies a shared Sepolia gate; visitors need only their own wallet and test ETH for transactions; see [gate setup](docs/platform-user-guide.md#one-time-signal-gate-setup).
 
 ## Get started
 
-**Use the website:** open [Signal Archive](https://blockchain-verifiable-signal.onrender.com/), choose **Partial failure**, then click **Recover research files**. Recovery and manifest verification do not require a wallet. The [user guide](docs/platform-user-guide.md) walks through each screen, expected result and download. The free hosting service may need time to wake up after inactivity.
+**Use the website:** open [Signal Archive](https://blockchain-verifiable-signal.onrender.com/), click **Prepare demo data**, choose **Partial failure**, click **Simulate failure**, then **Recover research files**. Recovery and manifest verification do not require a wallet. The [user guide](docs/platform-user-guide.md) walks through each screen, expected result and download. The free hosting service may need time to wake up after inactivity.
 
 **Run locally:** with Node.js 22, npm and Python 3.12 installed, run from the repository root:
 
