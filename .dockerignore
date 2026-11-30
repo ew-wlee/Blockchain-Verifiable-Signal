@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+node_modules
+build
+web/dist
+artifacts/replay
+.venv*
+__pycache__
+*.pyc

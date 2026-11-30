@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Recover a quantitative research bundle, verify its registered version, and use precommitted signals on Sepolia.">
+  <title>Signal Archive — recover, verify, use</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%231E3A5F'/%3E%3Cpath d='M8 26l8-12 7 15 9-19' fill='none' stroke='%235eead4' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="ethers.min.js?v=6.17.0-umd"></script><script defer src="app.js?v=1"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to workspace</a>
+  <aside class="sidebar">
+    <a href="#recover" class="brand"><span class="brand-mark" aria-hidden="true">S</span><span>Signal<span class="brand-light">Archive</span></span></a>
+    <p class="sidebar-label">RESEARCH WORKSPACE</p>
+    <nav aria-label="Workspace">
+      <a href="#recover" class="nav-link active" data-view="recover"><span aria-hidden="true">▤</span> Recover files</a>
+      <a href="#verify" class="nav-link" data-view="verify"><span aria-hidden="true">◇</span> Verify a version</a>
+      <a href="#signals" class="nav-link" data-view="signals"><span aria-hidden="true">⌁</span> Signal gate</a>
+    </nav>
+    <div class="sidebar-bottom"><span class="network-tag">Sepolia testnet</span><p>A course prototype for verifiable quantitative research.</p><a href="https://github.com/ew-wlee/Blockchain-Verifiable-Signal" target="_blank" rel="noopener">Source &amp; evidence</a></div>
+  </aside>
+  <div class="shell">
+    <header class="topbar"><span>Blockchain Verifiable Signal <span class="muted">/ Public workspace</span></span><button id="connect-wallet" class="button secondary">Connect wallet</button></header>
+    <main id="main">
+      <div id="global-status" role="status" class="notice" hidden></div>
+      <section id="view-recover" class="view">
+        <div class="eyebrow">DATA RECOVERY</div><h1>The original files.<br><span class="muted">Even when a node fails.</span></h1>
+        <p class="intro">Rebuild a BTC / ETH research bundle from surviving fragments, then check it against its registered fingerprint.</p>
+        <div class="context-strip"><span><b>6</b> stored fragments</span><span><b>3</b> needed to recover</span><span><b>2×</b> storage overhead</span><span class="chip">Simulated storage · real reconstruction</span></div>
+        <div class="workspace-grid">
+          <article class="card">
+            <div class="card-heading"><div><div class="eyebrow">RECOVERY LAB</div><h2>Choose a storage condition</h2></div><span class="small-tag">RS(3,6)</span></div>
+            <fieldset class="scenarios"><legend class="sr-only">Recovery condition</legend>
+              <label class="scenario"><input type="radio" name="scenario" value="normal" checked><span><strong>All nodes available</strong><small>Six valid fragments respond.</small></span></label>
+              <label class="scenario"><input type="radio" name="scenario" value="partial"><span><strong>Partial failure</strong><small>One silent node and one corrupt fragment.</small></span></label>
+              <label class="scenario"><input type="radio" name="scenario" value="insufficient"><span><strong>Not enough fragments</strong><small>Only two valid fragments remain.</small></span></label>
+            </fieldset>
+            <button id="run-recovery" class="button primary full">Recover research files</button>
+            <p class="helper">No wallet needed. Runs the existing Python recovery and verification code on the service.</p>
+          </article>
+          <article class="card node-card"><div class="card-heading"><div><div class="eyebrow">STORAGE NODES</div><h2>Fragment availability</h2></div></div>
+            <div id="nodes" class="nodes" aria-label="Six storage fragments"></div>
+            <div class="node-legend"><span>Available</span><span>Corrupt / filtered</span><span>No response</span></div>
+            <p id="node-caption" class="helper">Run a scenario to inspect the actual responses and selected fragments.</p>
+          </article>
+        </div>
+        <article id="recovery-output" class="card result" hidden aria-live="polite"></article>
+        <article class="evidence-strip"><div><div class="eyebrow">PUBLIC VERSION RECORD</div><strong>BTC / ETH research bundle</strong><p class="helper">Prices, signals, backtest summary, configuration, model reference and manifest.</p></div><a id="registry-link" class="text-link" target="_blank" rel="noopener">View Sepolia registry</a></article>
+      </section>
+      <section id="view-verify" class="view" hidden>
+        <div class="eyebrow">INDEPENDENT VERSION CHECK</div><h1>Check the file.<br><span class="muted">Read the public record.</span></h1>
+        <p class="intro">Choose a manifest. Its SHA-256 fingerprint is calculated in your browser and compared with a fresh Sepolia registry query.</p>
+        <div class="workspace-grid"><article class="card"><h2>Verify your manifest</h2>
+          <label class="file-label" for="manifest-file">Select manifest.json<input id="manifest-file" type="file" accept=".json,application/json"></label>
+          <p class="helper">Your file stays in this browser. Maximum size: 2 MB.</p>
+          <button id="verify-file" class="button primary full">Verify against Sepolia</button>
+          <a href="sample-manifest.json" download="manifest.json" class="text-link sample-link">Download the registered sample manifest</a>
+        </article><article class="card"><div class="eyebrow">WHAT THIS CHECK ESTABLISHES</div><h2>Same bytes, same version.</h2><p>A matching fingerprint means this manifest matches the version registered on Sepolia.</p><p class="helper">This check alone does not validate every file listed in the manifest, authenticate the market data, reproduce model inference, or prove backtest returns.</p><p class="helper">The recovery flow separately verifies all six reconstructed files against the saved registry snapshot.</p></article></div>
+        <article id="verify-output" class="card result" hidden aria-live="polite"></article>
+      </section>
+      <section id="view-signals" class="view" hidden>
+        <div class="eyebrow">PROTOCOL ENFORCEMENT</div><h1>Commit first.<br><span class="muted">Use the same signal later.</span></h1>
+        <p class="intro">Register a signal before its use window. The contract rejects changed, unregistered, expired and reused signals. Actions are recorded only; no assets are traded.</p>
+        <div id="gate-deployment" class="card"></div>
+        <div class="workspace-grid gate-grid"><article class="card"><h2>Register a signal</h2>
+          <label class="field">Asset<select id="signal-asset"><option>BTCUSDT</option><option>ETHUSDT</option></select></label>
+          <label class="field">Action<select id="signal-action"><option value="0">Buy</option><option value="1">Sell</option><option value="2">Hold</option></select></label>
+          <p class="helper">The window starts 2 minutes after the latest chain block and lasts 30 minutes. Save the ticket to use the exact same signal later.</p>
+          <button id="register-signal" class="button primary full">Register on Sepolia</button>
+          <div class="divider"></div><h3>Saved signal ticket</h3><textarea id="signal-ticket" rows="7" aria-label="Signal ticket JSON" spellcheck="false" placeholder="Your registered signal ticket appears here. You can paste a saved ticket."></textarea>
+          <button id="save-ticket" class="button secondary">Download ticket</button><label class="inline-file">Import ticket<input id="import-ticket" type="file" accept=".json"></label>
+        </article><article class="card"><h2>Check and use a signal</h2><p>Check any provider's public record using a ticket. Only that provider can consume the signal.</p>
+          <div class="button-row"><button id="inspect-signal" class="button secondary">Check public record</button><button id="use-signal" class="button primary">Use original signal</button></div>
+          <button id="tamper-signal" class="button danger">Test a changed action</button><p class="helper">The changed-action check makes a read-only contract simulation. It does not spend test ETH.</p>
+          <div id="signal-output" role="status" class="signal-result">Connect a wallet to register or use a signal. Public checks do not need a wallet.</div>
+          <label class="field">Provider address<input id="lookup-provider" placeholder="0x…" autocomplete="off"></label><label class="field">Commitment<input id="lookup-commitment" placeholder="0x…" autocomplete="off"></label>
+          <button id="lookup-record" class="button secondary">Look up another provider</button>
+        </article></div>
+      </section>
+      <footer><span>Simulated storage. Public testnet records. No real trading.</span><a href="https://github.com/ew-wlee/Blockchain-Verifiable-Signal" target="_blank" rel="noopener">Code &amp; reproducibility</a></footer>
+    </main>
+  </div>
+</body>
+</html>

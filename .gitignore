@@ -20,3 +20,7 @@ data/raw/
 
 # The isolated replay is temporary evidence, not a second formal output.
 artifacts/replay/
+
+# Public UI build and local package-manager cache metadata
+web/dist/
+pnpm-lock.yaml

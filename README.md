@@ -4,6 +4,22 @@ A reproducible BTC/ETH signal bundle with a Sepolia version registry and an offl
 
 This is a course prototype, not a new consensus protocol or a live trading system. On-chain hashes bind versions; they do not establish source truth or trading profitability.
 
+## Interactive platform
+
+The `web/` interface and stdlib-only `web_service/` expose three fixed recovery scenarios using the existing Python implementation. Successful downloads contain the actually reconstructed six files. Browser-side SHA-256 checks compare a selected manifest with a live Sepolia registry query; unavailable queries fail explicitly instead of falling back to a claimed live match.
+
+`SignalGate` adds provider-scoped, time-bounded, single-use signal commitments on Sepolia. The UI supports wallet registration, ticket export/import, public lookups, use transactions and read-only changed-action rejection checks. Gate deployment requires one wallet-approved transaction; no server private key is needed. A new gate is separate from the existing immutable SignalRegistry. Gate runtime bytecode is checked before interaction.
+
+```bash
+npm ci
+npm run web:build
+python -m web_service.server
+```
+
+Open `http://127.0.0.1:8080`. A Dockerfile and free-plan Render blueprint are included. See the [step-by-step deployment guide (Chinese)](docs/free-platform-deployment.zh-CN.md) for account setup, public hosting, wallet deployment and two-account acceptance checks. The source alone does not imply that a public service or the new Sepolia gate has been deployed.
+
+Additional checks: `npm test`, `python -m unittest discover -s tests_web -v`, and `python -m unittest discover -s tests_part2 -v`. Python HTTP tests require loopback networking. Node 22 and Python 3.12 are used by the container. No model inference, arbitrary user jobs or real asset trading is exposed. The browser manifest check covers manifest bytes only; recovery separately verifies the full bundle against the saved chain snapshot. Local gate tests cover multiple accounts; public end-to-end transactions still require a deployed gate and test ETH.
+
 ## Quick start
 
 Run from the repository root with Python 3.11 or newer. Part 2 uses only the standard library; no model, wallet, network or package installation is required.
